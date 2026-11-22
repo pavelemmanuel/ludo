@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { createMatch } from '../../src/engine/moves';
+import {
+  COLOR_START_OFFSETS,
+  FINISHED_PROGRESS,
+  getBoardIndex,
+  getPawnPathCoordinate,
+  HOME_PATH_END_PROGRESS,
+  HOME_PATH_START_PROGRESS,
+  MAIN_TRACK_LENGTH,
+} from '../../src/engine/rulesets';
+import { executeAction, rollDice } from '../../src/engine/turn';
+
+describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
+  it.each([
+    { color: 'RED', opponent: 'GREEN', pivot: [7, 0], entry: [7, 1] },
+    { color: 'GREEN', opponent: 'YELLOW', pivot: [0, 7], entry: [1, 7] },
+    { color: 'YELLOW', opponent: 'BLUE', pivot: [7, 14], entry: [7, 13] },
+    { color: 'BLUE', opponent: 'RED', pivot: [14, 7], entry: [13, 7] },
+  ] as const)('$color turns directly into its home lane', ({ color, opponent, pivot, entry }) => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'CUSTOM_PRISON',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color, type: 'HUMAN' },
+        { name: 'Bob', color: opponent, type: 'HUMAN' },
+      ],
+    });
+    const [player, enemy] = match.players;
+    const pawn = player.pawns[0];
+    pawn.state = 'TRACK';
+    pawn.progress = HOME_PATH_START_PROGRESS - 1;
+    expect(getPawnPathCoordinate(color, pawn.progress)).toEqual(pivot);
+    expect(getPawnPathCoordinate(color, HOME_PATH_START_PROGRESS)).toEqual(entry);
+    expect(getBoardIndex(color, HOME_PATH_START_PROGRESS)).toBeNull();
+
+    // The opponent can occupy the skipped square and form a blockade there.
+    const skippedSquareProgress = (COLOR_START_OFFSETS[color] - COLOR_START_OFFSETS[opponent]
+      + MAIN_TRACK_LENGTH - 1) % MAIN_TRACK_LENGTH;
+    for (const blocker of enemy.pawns.slice(0, 2)) {
+      blocker.state = 'TRACK';
+      blocker.progress = skippedSquareProgress;
+    }
+
+    for (const die of [1, 3]) {
+      const rolled = rollDice(match, player.id, () => die);
+      expect(rolled.legalActions).toHaveLength(1);
+      const moved = executeAction(rolled.match, player.id, rolled.legalActions[0]).match;
+      expect(moved.players[0].pawns[0]).toMatchObject({
+        state: 'HOME_PATH',
+        progress: pawn.progress + die,
+      });
+      expect(moved.players[1].pawns).toEqual(enemy.pawns);
+    }
+  });
+
+  it('R-03, R-08..09, R-16: no squares are protected (including start and star squares) and capture imprisons in captor camp', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'CUSTOM_PRISON',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    // GREEN pawn sits on Star square boardIndex 8 -> for GREEN (offset 13), boardIndex 8 is progress 47
+    match.players[1].pawns[0].state = 'TRACK';
+    match.players[1].pawns[0].progress = 47; // (13 + 47) % 52 = 8 (Star square!)
+    // RED pawn at progress 5
+    match.players[0].pawns[0].state = 'TRACK';
+    match.players[0].pawns[0].progress = 5;
+
+    const p1 = match.players[0].id;
+    const r = rollDice(match, p1, () => 3);
+    const res = executeAction(r.match, p1, r.legalActions[0]);
+
+    const captured = res.match.players[1].pawns[0];
+    expect(captured.state).toBe('PRISONER');
+    expect(captured.progress).toBe(-1);
+    expect(captured.prisonCampOwnerId).toBe(p1);
+    // Grants 1 extra roll
+    expect(res.match.currentPlayerIndex).toBe(0);
+  });
+
+  it('R-13..17: two allied pawns form a blockade that blocks enemy passage, landing, exit, and release, and dissolves when 1 leaves', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'CUSTOM_PRISON',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    // Put a GREEN blockade (2 pawns) on RED's start square (boardIndex 0 -> GREEN progress 39 since (13+39)%52 = 0)
+    match.players[1].pawns[0].state = 'TRACK';
+    match.players[1].pawns[0].progress = 39;
+    match.players[1].pawns[1].state = 'TRACK';
+    match.players[1].pawns[1].progress = 39;
+    // RED has a prisoner in GREEN's camp and can release it to base.
+    match.players[0].pawns[0].state = 'PRISONER';
+    match.players[0].pawns[0].prisonCampOwnerId = match.players[1].id;
+
+    const p1 = match.players[0].id;
+    // The blockade prevents a base exit. The prisoner can still return to base.
+    const r = rollDice(match, p1, () => 6);
+    expect(r.legalActions.map((action) => action.type)).toEqual(['RELEASE_PRISONER']);
+    const released = executeAction(r.match, p1, r.legalActions[0]);
+    expect(released.match.players[0].pawns[0].state).toBe('BASE');
+    expect(released.match.players[1].pawns.slice(0, 2).map((pawn) => pawn.progress)).toEqual([39, 39]);
+
+    // Now test passage blocking: move GREEN blockade to boardIndex 4 (GREEN progress 43) and RED pawn at progress 1 (boardIndex 1)
+    match.players[1].pawns[0].progress = 43;
+    match.players[1].pawns[1].progress = 43;
+    match.players[0].pawns[1].state = 'TRACK';
+    match.players[0].pawns[1].progress = 1;
+
+    // RED rolls 5 (1 -> 6 passes through 4) -> blocked!
+    const rPass = rollDice(match, p1, () => 5);
+    expect(rPass.legalActions).toHaveLength(0);
+
+    // Dissolve blockade by moving one GREEN pawn to progress 44
+    match.players[1].pawns[1].progress = 44;
+    match.currentPlayerIndex = 0;
+    const rAfterDissolve = rollDice(match, p1, () => 3); // 1 -> 4 captures isolated GREEN pawn!
+    expect(rAfterDissolve.legalActions).toHaveLength(1);
+    const capRes = executeAction(rAfterDissolve.match, p1, rAfterDissolve.legalActions[0]);
+    expect(capRes.match.players[1].pawns[0].state).toBe('PRISONER');
+  });
+
+  it('R-18..22: a six releases a prisoner to base and a later six lets it exit and capture', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'CUSTOM_PRISON',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    const p1 = match.players[0].id;
+    const p2 = match.players[1].id;
+
+    // RED pawn 0 is imprisoned in GREEN's camp
+    match.players[0].pawns[0].state = 'PRISONER';
+    match.players[0].pawns[0].prisonCampOwnerId = p2;
+    // Single GREEN pawn sits on RED's start square (boardIndex 0 -> GREEN progress 39)
+    match.players[1].pawns[0].state = 'TRACK';
+    match.players[1].pawns[0].progress = 39;
+
+    const r = rollDice(match, p1, () => 6);
+    const releaseAction = r.legalActions.find((a) => a.type === 'RELEASE_PRISONER')!;
+    expect(releaseAction).toBeDefined();
+
+    const res = executeAction(r.match, p1, releaseAction);
+    const releasedPawn = res.match.players[0].pawns[0];
+    expect(releasedPawn.state).toBe('BASE');
+    expect(releasedPawn.progress).toBe(-1);
+    expect(releasedPawn.prisonCampOwnerId).toBeNull();
+    expect(res.match.players[1].pawns[0].state).toBe('TRACK');
+    expect(res.events.some((event) => event.type === 'PAWN_CAPTURED')).toBe(false);
+
+    // Only ONE extra roll granted (R-22)
+    expect(res.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toHaveLength(1);
+    expect(res.match.currentPlayerIndex).toBe(0);
+
+    expect(rollDice(res.match, p1, () => 5).legalActions).toHaveLength(0);
+    const reroll = rollDice(res.match, p1, () => 6);
+    const exitAction = reroll.legalActions.find((a) => a.type === 'EXIT_BASE' && a.pawnId === releasedPawn.id)!;
+    const exited = executeAction(reroll.match, p1, exitAction);
+    expect(exited.match.players[0].pawns[0].progress).toBe(0);
+    expect(exited.match.players[1].pawns[0].prisonCampOwnerId).toBe(p1);
+    expect(exited.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toHaveLength(1);
+  });
+
+  it('R-11 & R-31: player wins with 4 finished pawns even with 0 captures', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'CUSTOM_PRISON',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    for (let i = 0; i < 3; i++) {
+      match.players[0].pawns[i].state = 'FINISHED';
+      match.players[0].pawns[i].progress = FINISHED_PROGRESS;
+    }
+    match.players[0].pawns[3].state = 'HOME_PATH';
+    match.players[0].pawns[3].progress = HOME_PATH_END_PROGRESS;
+
+    const p1 = match.players[0].id;
+    const r = rollDice(match, p1, () => 1);
+    const res = executeAction(r.match, p1, r.legalActions[0]);
+    expect(res.match.status).toBe('GAME_OVER');
+    expect(res.match.rankings[0]).toBe(p1);
+  });
+});

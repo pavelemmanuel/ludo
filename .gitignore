@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-web/
+build/
+.expo/
+.signing/
+android-native/assets/
+*.log
+*.apk
+.env*
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/

@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Ludo Royal & Prison",
+    "slug": "ludo-mobile-local",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "bundleIdentifier": "com.ludo.local",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Ludo uses the local Wi-Fi or hotspot network to discover and connect with nearby players for LAN matches.",
+        "NSBonjourServices": ["_ludo-lan._tcp"]
+      }
+    },
+    "android": {
+      "package": "com.ludo.local",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0E1A"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    }
+  }
+}
