@@ -274,11 +274,11 @@ Le bonus est accordé après la résolution du déplacement correspondant.
 
 Un joueur peut obtenir plusieurs `6` consécutifs.
 
-Les deux premiers peuvent être joués normalement.
+Chaque 6 peut être joué normalement lorsque la pénalité du troisième 6 est désactivée.
 
 ## Règle LUD-019 : Trois 6 consécutifs
 
-Si un joueur obtient trois `6` consécutifs :
+La pénalité est désactivée par défaut et peut être activée avant le match. Si elle est activée et qu’un joueur obtient trois `6` consécutifs :
 
 1. Le troisième lancer est annulé.
 2. Aucun pion ne peut être déplacé avec ce troisième lancer.
@@ -539,7 +539,7 @@ Si le joueur a terminé ses quatre pions, la partie se termine avant toute attri
 | EDGE-009 | Un pion traverse un adversaire | Pas de capture |
 | EDGE-010 | Un pion capture un adversaire | Retour à la base |
 | EDGE-011 | Un joueur obtient 6 | Lancer supplémentaire |
-| EDGE-012 | Un joueur obtient trois 6 consécutifs | Troisième 6 annulé |
+| EDGE-012 | Un joueur obtient trois 6 consécutifs | Troisième 6 annulé si la pénalité est activée |
 | EDGE-013 | Un joueur termine un pion | Pion verrouillé |
 | EDGE-014 | Un joueur termine ses quatre pions | Victoire |
 | EDGE-015 | Un joueur abandonne | Application des règles d'abandon |
@@ -719,6 +719,7 @@ Ces offsets doivent être adaptés à l'orientation graphique du plateau.
   "diceFaces": 6,
   "requiredRollToExit": [6],
   "extraRollOnSix": true,
+  "thirdSixPenaltyEnabled": false,
   "maxConsecutiveSixes": 3,
   "thirdSixPenalty": "CANCEL_THIRD",
   "captureEnabled": true,
@@ -966,7 +967,7 @@ Pendant une animation :
 
 - Vérifier que les résultats sont compris entre 1 et 6.
 - Vérifier que les 6 donnent un lancer supplémentaire.
-- Vérifier la pénalité des trois 6 consécutifs.
+- Vérifier que le troisième 6 est jouable par défaut et annulé lorsque la pénalité est activée.
 - Vérifier la réinitialisation du compteur.
 
 ## Tests des déplacements
@@ -1033,7 +1034,7 @@ Pour une première version mobile, utiliser :
 | Pions par joueur | 4 |
 | Sortie | 6 obligatoire |
 | Bonus sur 6 | Activé |
-| Trois 6 consécutifs | Troisième annulé |
+| Trois 6 consécutifs | Troisième annulé si la pénalité est activée |
 | Capture | Activée |
 | Bonus sur capture | Activé |
 | Cases protégées | Activées |

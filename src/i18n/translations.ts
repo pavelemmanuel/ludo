@@ -5,7 +5,7 @@ export interface Translations {
   appSubtitle: string;
   resumeSavedMatch: string;
   singleDeviceMode: string;
-  singleDeviceDesc: string;
+  computerMode: string;
   lanMode: string;
   lanModeDesc: string;
   rulesGuide: string;
@@ -42,8 +42,38 @@ export interface Translations {
   connectedPlayers: string;
   rollDice: string;
   rolling: string;
+  settingsLabel: string;
+  boardStyleLabel: string;
+  boardStyleClassic: string;
+  boardStyleCoast: string;
+  boardStyleCourt: string;
+  boardStyleArcade: string;
+  boardStyleGarden: string;
+  boardStyleCandy: string;
+  boardDefaultsHint: string;
+  restoreBoardDefaults: string;
+  controlStyleLabel: string;
+  controlStyleClassic: string;
+  controlStyleHarbor: string;
+  controlStyleCrest: string;
+  controlStyleConsole: string;
+  controlStyleMeadow: string;
+  controlStyleSugar: string;
+  pawnStyleLabel: string;
+  pawnStyleSailor: string;
+  pawnStyleRoyal: string;
+  pawnStylePin: string;
+  pawnStyleSprout: string;
+  pawnStyleJelly: string;
+  pawnStyleSculpted: string;
+  pawnStyleOriginal: string;
+  pawnSpeedLabel: string;
+  pawnSpeedSlow: string;
+  pawnSpeedNormal: string;
+  pawnSpeedFast: string;
   selectPawnPrompt: string;
-  noLegalMove: string;
+  thirdSixPenaltyLabel: string;
+  thirdSixPenaltyDescription: string;
   thirdSixCancelled: string;
   extraRollSix: string;
   extraRollCapture: string;
@@ -54,7 +84,6 @@ export interface Translations {
   blockadeBadge: string;
   safeSquareBadge: string;
   turnLabel: string;
-  finishedLabel: string;
   forfeitedLabel: string;
   forfeitBtn: string;
   victoryTitle: string;
@@ -78,11 +107,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     appTitle: 'LUDO ROYAL & PRISON',
     appSubtitle: 'Plateau Tactique • 1 Appareil & Multijoueur LAN',
     resumeSavedMatch: 'Reprendre la partie sauvegardée',
-    singleDeviceMode: 'Partie sur 1 Appareil',
-    singleDeviceDesc: '2 à 4 joueurs (Pass-and-Play & IA) hors-ligne',
-    lanMode: 'Multijoueur LAN (Wi-Fi / Partage)',
-    lanModeDesc: 'Jouez entre téléphones et tablettes sans Internet',
-    rulesGuide: 'Règlements Officiels',
+    singleDeviceMode: 'Sur un appareil',
+    computerMode: 'Contre l’IA',
+    lanMode: 'Multijoueur LAN',
+    lanModeDesc: 'Même Wi-Fi ou point d’accès',
+    rulesGuide: 'Règles du jeu',
     languageLabel: 'Langue',
     rulesetLabel: 'Version des Règles',
     standardRuleset: 'Ludo Standard (Classique)',
@@ -116,8 +145,38 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     connectedPlayers: 'Joueurs dans le salon',
     rollDice: 'LANCER LE DÉ',
     rolling: 'Lancer...',
+    settingsLabel: 'Paramètres',
+    boardStyleLabel: 'Plateau',
+    boardStyleClassic: 'Classique',
+    boardStyleCoast: 'Côte des marées',
+    boardStyleCourt: 'Cour royale',
+    boardStyleArcade: 'Arcade rétro',
+    boardStyleGarden: 'Jardin flottant',
+    boardStyleCandy: 'Atelier des bonbons',
+    boardDefaultsHint: 'Chaque plateau a ses propres commandes et pions. Vous pouvez les personnaliser ci-dessous.',
+    restoreBoardDefaults: 'Rétablir les styles du plateau',
+    controlStyleLabel: 'Commandes des joueurs',
+    controlStyleClassic: 'Classiques',
+    controlStyleHarbor: 'Marines',
+    controlStyleCrest: 'Armoiries',
+    controlStyleConsole: 'Console',
+    controlStyleMeadow: 'Prairie',
+    controlStyleSugar: 'Confiserie',
+    pawnStyleLabel: 'Style des pions',
+    pawnStyleSailor: 'Marins',
+    pawnStyleRoyal: 'Royaux',
+    pawnStylePin: 'Repères',
+    pawnStyleSprout: 'Pousses',
+    pawnStyleJelly: 'Gelées',
+    pawnStyleSculpted: 'Sculpté 3D',
+    pawnStyleOriginal: 'Original',
+    pawnSpeedLabel: 'Vitesse des pions',
+    pawnSpeedSlow: 'Lente',
+    pawnSpeedNormal: 'Normale',
+    pawnSpeedFast: 'Rapide',
     selectPawnPrompt: 'Touchez un pion illuminé (ou un prisonnier) à jouer',
-    noLegalMove: 'Aucun coup légal disponible — tour suivant',
+    thirdSixPenaltyLabel: 'Pénalité au troisième 6',
+    thirdSixPenaltyDescription: 'Désactivée par défaut. Si elle est activée, le troisième 6 consécutif annule le lancer et met fin au tour.',
     thirdSixCancelled: 'Trois 6 consécutifs ! Lancer annulé, fin du tour.',
     extraRollSix: 'Bonus 6 ! Vous gagnez une relance.',
     extraRollCapture: 'Capture réussie ! Vous gagnez une relance.',
@@ -128,7 +187,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     blockadeBadge: 'Barrière',
     safeSquareBadge: 'Protégée',
     turnLabel: 'Tour',
-    finishedLabel: 'Arrivés',
     forfeitedLabel: 'Abandon',
     forfeitBtn: 'Abandonner',
     victoryTitle: 'PARTIE TERMINÉE !',
@@ -150,11 +208,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     appTitle: 'LUDO ROYAL & PRISON',
     appSubtitle: 'Tactical Board • Single-Device & Local LAN',
     resumeSavedMatch: 'Resume Saved Match',
-    singleDeviceMode: 'Single-Device Play',
-    singleDeviceDesc: '2 to 4 players (Pass-and-Play & AI) offline',
-    lanMode: 'LAN Multiplayer (Wi-Fi / Hotspot)',
-    lanModeDesc: 'Play across phones & tablets with zero internet',
-    rulesGuide: 'Official Rules Guide',
+    singleDeviceMode: 'Pass & Play',
+    computerMode: 'Vs. Computer',
+    lanMode: 'LAN Multiplayer',
+    lanModeDesc: 'Play over the same Wi-Fi or hotspot',
+    rulesGuide: 'Game Rules',
     languageLabel: 'Language',
     rulesetLabel: 'Ruleset Version',
     standardRuleset: 'Standard Ludo (Classic)',
@@ -188,8 +246,38 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     connectedPlayers: 'Players in Lobby',
     rollDice: 'ROLL DICE',
     rolling: 'Rolling...',
+    settingsLabel: 'Settings',
+    boardStyleLabel: 'Board',
+    boardStyleClassic: 'Classic',
+    boardStyleCoast: 'Tidal Coast',
+    boardStyleCourt: 'Royal Court',
+    boardStyleArcade: 'Retro Arcade',
+    boardStyleGarden: 'Floating Garden',
+    boardStyleCandy: 'Candy Kitchen',
+    boardDefaultsHint: 'Each board comes with matching controls and pawns. You can change either below.',
+    restoreBoardDefaults: 'Restore board defaults',
+    controlStyleLabel: 'Player controls',
+    controlStyleClassic: 'Classic',
+    controlStyleHarbor: 'Harbor',
+    controlStyleCrest: 'Crest',
+    controlStyleConsole: 'Console',
+    controlStyleMeadow: 'Meadow',
+    controlStyleSugar: 'Confectionery',
+    pawnStyleLabel: 'Pawn style',
+    pawnStyleSailor: 'Sailors',
+    pawnStyleRoyal: 'Royal figures',
+    pawnStylePin: 'Pins',
+    pawnStyleSprout: 'Sprouts',
+    pawnStyleJelly: 'Jellies',
+    pawnStyleSculpted: 'Sculpted 3D',
+    pawnStyleOriginal: 'Original',
+    pawnSpeedLabel: 'Pawn movement speed',
+    pawnSpeedSlow: 'Slow',
+    pawnSpeedNormal: 'Normal',
+    pawnSpeedFast: 'Fast',
     selectPawnPrompt: 'Tap a highlighted pawn (or prisoner) to move',
-    noLegalMove: 'No legal moves available — passing turn',
+    thirdSixPenaltyLabel: 'Third-six penalty',
+    thirdSixPenaltyDescription: 'Off by default. When enabled, a third consecutive six cancels that roll and ends the turn.',
     thirdSixCancelled: 'Three consecutive 6s! Third roll cancelled, turn ends.',
     extraRollSix: 'Rolled a 6! Extra roll granted.',
     extraRollCapture: 'Capture! Extra roll granted.',
@@ -200,7 +288,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     blockadeBadge: 'Blockade',
     safeSquareBadge: 'Safe',
     turnLabel: 'Turn',
-    finishedLabel: 'Finished',
     forfeitedLabel: 'Forfeited',
     forfeitBtn: 'Forfeit',
     victoryTitle: 'MATCH COMPLETE!',

@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { PLAYER_COLORS } from '../../engine/rulesets';
+import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS } from '../../engine/rulesets';
 import {
   CreateMatchParams,
   PlayerSetup,
@@ -21,11 +21,13 @@ import { Translations } from '../../i18n/translations';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
+import { ThirdSixSetting } from '../components/ThirdSixSetting';
 import { feedback } from '../feedback/feedback';
 import { PLAYER_PALETTES, THEME } from '../theme/tokens';
 
 interface MatchSetupScreenProps {
   t: Translations;
+  vsComputer: boolean;
   onBack: () => void;
   onStartMatch: (params: CreateMatchParams) => void;
 }
@@ -34,17 +36,19 @@ const SEAT_TYPES: PlayerType[] = ['HUMAN', 'AI_EASY', 'AI_NORMAL', 'AI_HARD'];
 
 export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   t,
+  vsComputer,
   onBack,
   onStartMatch,
 }) => {
   const [rulesetId, setRulesetId] = useState<RulesetId>('STANDARD');
   const [winMode, setWinMode] = useState<WinMode>('CLASSIC');
+  const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
   const [turnTimeoutSeconds, setTurnTimeoutSeconds] = useState<number | null>(
     null
   );
   const [players, setPlayers] = useState<PlayerSetup[]>([
     { name: 'Joueur 1', color: 'RED', type: 'HUMAN' },
-    { name: 'Joueur 2', color: 'GREEN', type: 'HUMAN' },
+    { name: 'Joueur 2', color: OPPOSITE_PLAYER_COLOR.RED, type: vsComputer ? 'AI_NORMAL' : 'HUMAN' },
   ]);
 
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -87,7 +91,10 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
     feedback.playSfx('ui_card_toggle');
     const next = players.filter((_, idx) => idx !== index);
     if (!next.some((p) => p.type === 'HUMAN')) {
-      next[0].type = 'HUMAN';
+      next[0] = { ...next[0], type: 'HUMAN' };
+    }
+    if (next.length === 2) {
+      next[1] = { ...next[1], color: OPPOSITE_PLAYER_COLOR[next[0].color] };
     }
     setPlayers(next);
   };
@@ -115,6 +122,13 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
         (PLAYER_COLORS.indexOf(currentColor) + 1) % PLAYER_COLORS.length
       ];
     const next = [...players];
+    if (next.length === 2) {
+      const otherIndex = 1 - index;
+      next[index] = { ...next[index], color: nextColor };
+      next[otherIndex] = { ...next[otherIndex], color: OPPOSITE_PLAYER_COLOR[nextColor] };
+      setPlayers(next);
+      return;
+    }
     const otherIdx = next.findIndex(
       (p, idx) => idx !== index && p.color === nextColor
     );
@@ -259,6 +273,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                 );
               })}
             </View>
+            <ThirdSixSetting t={t} enabled={thirdSixPenaltyEnabled} onChange={setThirdSixPenaltyEnabled} />
           </View>
 
           {/* Player Roster Cardstock Sheet */}
@@ -335,6 +350,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                 rulesetId,
                 winMode,
                 turnTimeoutSeconds,
+                thirdSixPenaltyEnabled,
                 players,
               })
             }

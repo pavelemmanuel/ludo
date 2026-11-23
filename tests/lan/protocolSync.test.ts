@@ -24,11 +24,22 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
     peer.joinLobby('PhonePlayer');
     expect(host.getLobby().players).toHaveLength(2);
     expect(host.getLobby().players[1].id).toBe('peer_phone');
-    expect(host.getLobby().players[1].color).toBe('GREEN');
+    expect(host.getLobby().players[1].color).toBe('YELLOW');
+
+    expect(host.getLobby().thirdSixPenaltyEnabled).toBe(false);
+    host.updateLobbySettings({ thirdSixPenaltyEnabled: true });
+    expect(peerMessages.at(-1)).toMatchObject({
+      type: 'LOBBY_STATE',
+      lobby: { thirdSixPenaltyEnabled: true },
+    });
 
     // Start match -> currentPlayerIndex is 0 ('player_host')
-    host.startMatch();
-    expect(peerMessages.some((m) => m.type === 'MATCH_STATE')).toBe(true);
+    const startingMatch = host.startMatch();
+    expect(startingMatch.players.map(({ color }) => color)).toEqual(['RED', 'YELLOW']);
+    expect(peerMessages.at(-1)).toMatchObject({
+      type: 'MATCH_STATE',
+      match: { rules: { thirdSixPenaltyEnabled: true } },
+    });
 
     // Out-of-turn roll intent from peer_phone is rejected by Host!
     peer.sendRollIntent();
@@ -58,6 +69,19 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
     expect(host.getMatch()!.players[0].pawns[0].state).toBe('TRACK');
     host.close();
     peer.disconnect();
+  });
+
+  it('pairs the host with the opposite color if a two-player guest requests an adjacent color', () => {
+    const host = new HostServer({ hostName: 'Host', rulesetId: 'STANDARD', roomCode: 'PAIR' });
+    const peer = new PeerClient({ clientId: 'guest', roomCode: 'PAIR', directHost: host });
+    try {
+      peer.joinLobby('Guest', 'GREEN');
+      expect(host.getLobby().players[1].color).toBe('GREEN');
+      expect(host.startMatch().players.map(({ color }) => color)).toEqual(['RED', 'YELLOW']);
+    } finally {
+      peer.disconnect();
+      host.close();
+    }
   });
 
   it('allows peer reconnection within grace period and forfeits peer (preserving Prison Camp) if grace period expires', () => {

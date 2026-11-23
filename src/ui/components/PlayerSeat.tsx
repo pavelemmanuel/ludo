@@ -1,220 +1,187 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { LegalAction, Match, Player } from '../../engine/types';
 import { Translations } from '../../i18n/translations';
-import { feedback } from '../feedback/feedback';
+import { CONTROL_THEMES, ControlStyle } from '../theme/appearance';
+import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
+import { COAST_SLATE, COURT_INLAY, TABLETOP_BACKDROPS } from '../theme/tabletopAssets';
 import { PLAYER_PALETTES } from '../theme/tokens';
 import { InteractiveDice } from './InteractiveDice';
+import { PawnArtwork } from './PawnToken';
 import { PlayerAvatar } from './PlayerAvatar';
-import { PrisonCamp } from './PrisonCamp';
+import { PrisonCamp, PrisonFlightSlot } from './PrisonCamp';
 
 interface PlayerSeatProps {
   player: Player;
   isActive: boolean;
   match: Match;
   isRolling: boolean;
+  diceValue: number | null;
+  previousDiceValue?: number;
   canRoll: boolean;
   onRoll: () => void;
   remainingSeconds: number | null;
   t: Translations;
   legalActions: LegalAction[];
   onSelectAction: (action: LegalAction) => void;
-  animatingPawnId?: string;
-  showEmoji?: boolean;
-  align?: 'left' | 'right';
+  flightSlot?: PrisonFlightSlot;
 }
 
-export const PlayerSeat: React.FC<PlayerSeatProps> = ({
-  player,
-  isActive,
-  match,
-  isRolling,
-  canRoll,
-  onRoll,
-  remainingSeconds,
-  t,
-  legalActions,
-  onSelectAction,
-  animatingPawnId,
-  showEmoji = false,
-  align = 'left',
-}) => {
+const DOCK_ART = { harbor: COAST_SLATE, crest: TABLETOP_BACKDROPS.court, console: TABLETOP_BACKDROPS.arcade };
+const AVATAR_PAWNS = { harbor: 'sailor', crest: 'royal', console: 'pin' } as const;
+
+function EmptyDie({ controls }: { controls: ControlStyle }) {
+  const theme = CONTROL_THEMES[controls];
+  const color = controls === 'crest' ? theme.socket : theme.mutedInk;
+  return (
+    <Svg accessible={false} width={21} height={21} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.3} opacity={0.64}>
+      {controls === 'classic' && <Rect x={6} y={6} width={12} height={12} rx={2.4} />}
+      {controls === 'harbor' && <Circle cx={12} cy={12} r={6.3} />}
+      {controls === 'crest' && <Path d="M12 3.5 20.5 12 12 20.5 3.5 12Z" />}
+      {controls === 'console' && <Path d="M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5m4-2h6" />}
+    </Svg>
+  );
+}
+
+export function PlayerSeat({
+  player, isActive, match, isRolling, diceValue, previousDiceValue,
+  canRoll, onRoll, remainingSeconds, t, legalActions, onSelectAction, flightSlot,
+}: PlayerSeatProps) {
+  const { appearance: { controls } } = usePawnPreferences();
+  const { width } = useWindowDimensions();
+  const theme = CONTROL_THEMES[controls];
   const palette = PLAYER_PALETTES[player.color];
-  const finishedCount = player.pawns.filter((p) => p.state === 'FINISHED').length;
   const isHuman = player.type === 'HUMAN';
-  const isRightAlign = align === 'right';
+  const isHarbor = controls === 'harbor';
+  const isCrest = controls === 'crest';
+  const isConsole = controls === 'console';
+  const inlineName = !isHarbor && !isCrest;
+  const tightInline = inlineName && width < 360;
+  const art = controls === 'classic' ? null : DOCK_ART[controls];
 
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-
-  // Turn beacon pulse when active
-  useEffect(() => {
-    if (!isActive) {
-      pulseAnim.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 700,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 700,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [isActive, pulseAnim]);
-
-  const auraScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.08],
-  });
-  const auraOpacity = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.75, 0.2],
-  });
+  const name = (
+    <Text
+      accessibilityLabel={`${player.name}, ${t.colorNames[player.color]}`}
+      numberOfLines={1}
+      style={[styles.name, { color: theme.ink }, inlineName ? styles.inlineName : styles.centeredName, isConsole && styles.consoleName]}
+    >
+      {player.name}
+    </Text>
+  );
 
   return (
-    <View
-      style={[
-        styles.seatContainer,
-        isRightAlign && styles.seatContainerRight,
-      ]}
-    >
-      {/* Active Turn Glowing Aura Ring */}
-      {isActive && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.turnAura,
-            {
-              borderColor: palette.primary,
-              backgroundColor: palette.glow,
-              transform: [{ scale: auraScale }],
-              opacity: auraOpacity,
-            },
-          ]}
-        />
-      )}
-
-      {/* Keep the avatar and both roll controls aligned. */}
-      <View
-        style={[
-          styles.mainRow,
-          isRightAlign && styles.mainRowRight,
-        ]}
-      >
-        {/* Avatar with Turn Glow Ring */}
-        <View style={styles.avatarWrap}>
-          <PlayerAvatar
-            color={player.color}
-            size={40}
-            isAI={!isHuman}
-            avatarType={player.color === 'RED' || player.color === 'YELLOW' ? 'gentleman' : 'captain'}
-          />
-
-          {/* AI Badge */}
-          {!isHuman && (
-            <View style={styles.aiBadge}>
-              <Text style={styles.aiBadgeText}>AI</Text>
-            </View>
-          )}
-
-          {/* Countdown timer badge */}
-          {isActive && remainingSeconds !== null && (
-            <View
-              style={[
-                styles.timerPill,
-                remainingSeconds <= 8 && styles.timerPillUrgent,
-              ]}
-            >
-              <Text style={styles.timerText}>{remainingSeconds}s</Text>
-            </View>
-          )}
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          disabled={!canRoll || isRolling}
-          onPress={onRoll}
-          style={({ pressed }) => [
-            styles.goBadge,
-            !canRoll && !isRolling
-              ? styles.goBadgeInactive
-              : isHuman
-              ? styles.goBadgeHumanActive
-              : styles.goBadgeAiActive,
-            pressed && canRoll && styles.goBadgePressed,
-          ]}
-        >
-          <Text
-            style={[
-              styles.goText,
-              !canRoll && !isRolling && styles.goTextInactive,
-            ]}
-          >
-            {isRolling ? '...' : 'Go'}
-          </Text>
-        </Pressable>
-
-        <View
-          style={[
-            styles.dicePlaceSocket,
-            isActive && styles.dicePlaceSocketActive,
-            isActive && { borderColor: palette.primary },
-          ]}
-        >
-          {isActive ? (
-            <InteractiveDice
-              color={player.color}
-              diceValue={match.diceValue}
-              isRolling={isRolling}
-              canRoll={canRoll}
-              onRoll={onRoll}
-              accessibilityLabel={t.rollDice}
-              size={44}
-            />
-          ) : (
-            <View style={styles.emptyDiceSpot}>
-              <View style={styles.emptyDiceOutline} />
-            </View>
-          )}
-        </View>
-      </View>
-
-      <View style={[styles.metaRow, isRightAlign && styles.mainRowRight]}>
-        {/* Reaction Emoji Button (Smiley) */}
-        {showEmoji && (
-          <Pressable
-            onPress={() => {
-              feedback.playSfx('ui_wood_tap');
-              feedback.triggerHaptic('selection');
-            }}
-            style={styles.emojiBtn}
-          >
-            <Text style={styles.emojiText}>😊</Text>
-          </Pressable>
+    <View style={[styles.seat, player.forfeited && styles.forfeited]}>
+      <View style={[
+        styles.dock,
+        {
+          backgroundColor: theme.panel,
+          borderColor: isActive ? palette.light : theme.edge,
+          borderRadius: theme.radius,
+        },
+        isConsole && styles.consoleDock,
+      ]}>
+        {art && (
+          <View pointerEvents="none" style={[styles.dockArt, { borderRadius: theme.radius - 1 }]}>
+            <Image source={art} resizeMode="cover" fadeDuration={0} style={[
+              styles.artwork, { opacity: isCrest ? 0.55 : isHarbor ? 0.21 : 0.28 },
+            ]} />
+          </View>
         )}
 
-        {/* Player Name and Score Tag */}
-        <View style={[styles.playerMeta, isRightAlign && styles.playerMetaRight]}>
-          <View style={styles.nameRow}>
-            <View style={[styles.colorDot, { backgroundColor: palette.primary }]} />
-            <Text style={styles.nameText} numberOfLines={1}>
-              {player.name}
-            </Text>
+        {isCrest && (
+          <View style={[styles.crestRibbon, {
+            backgroundColor: theme.identity,
+            borderColor: theme.edge,
+            borderLeftColor: palette.light,
+          }]}>
+            {name}
           </View>
-          <Text style={[styles.scoreText, { color: palette.light }]}>
-            {finishedCount}/4 {palette.symbol}
-          </Text>
+        )}
+
+        <View style={[styles.controlsRow, isCrest && styles.crestRow, isHarbor && styles.harborRow, tightInline && styles.tightRow]}>
+          <View style={styles.avatarWrap}>
+            <View style={[
+              styles.avatar,
+              {
+                backgroundColor: controls === 'classic' ? palette.dark : theme.identity,
+                borderColor: isCrest ? theme.edge : palette.light,
+                borderRadius: isCrest ? 20 : isHarbor ? 5 : 8,
+              },
+              isCrest && styles.crestAvatar,
+              tightInline && styles.tightAvatar,
+            ]}>
+              {controls === 'classic' ? (
+                <PlayerAvatar
+                  color={player.color}
+                  size={tightInline ? 21 : 26}
+                  isAI={!isHuman}
+                  avatarType={player.color === 'RED' || player.color === 'YELLOW' ? 'gentleman' : 'captain'}
+                />
+              ) : (
+                <PawnArtwork color={player.color} size={isCrest ? 26 : tightInline ? 18 : 22} style={AVATAR_PAWNS[controls]} />
+              )}
+            </View>
+            {!isHuman && (
+              <View style={[styles.botBadge, { backgroundColor: theme.socket, borderColor: theme.edge }]}>
+                <Text style={[styles.botText, { color: theme.ink }]}>AI</Text>
+              </View>
+            )}
+          </View>
+
+          {inlineName && name}
+          <View style={[
+            styles.diceDock,
+            {
+              backgroundColor: theme.socket,
+              borderColor: isActive ? palette.light : theme.edge,
+              borderRadius: theme.diceRadius,
+            },
+            isHarbor && styles.harborDice,
+            isCrest && styles.crestDice,
+            isConsole && styles.consoleDice,
+            tightInline && styles.tightDice,
+          ]}>
+            {isCrest && (
+              <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+                <Image source={COURT_INLAY} resizeMode="stretch" fadeDuration={0} style={styles.artwork} />
+              </View>
+            )}
+            {isActive ? (
+              <InteractiveDice
+                color={player.color}
+                controlStyle={controls}
+                diceValue={diceValue}
+                previousDiceValue={previousDiceValue}
+                isRolling={isRolling}
+                canRoll={canRoll}
+                onRoll={onRoll}
+                accessibilityLabel={t.rollDice}
+                size={36}
+              />
+            ) : <EmptyDie controls={controls} />}
+            {canRoll && (
+              <View pointerEvents="none" style={[styles.readyLight, { backgroundColor: palette.light }]} />
+            )}
+          </View>
         </View>
+
+        {isHarbor && (
+          <View style={[styles.harborNameplate, { backgroundColor: theme.identity, borderTopColor: theme.edge, borderLeftColor: palette.light }]}>
+            {name}
+          </View>
+        )}
+
+        {isActive && remainingSeconds !== null && (
+          <Text style={[
+            styles.timer,
+            { color: theme.ink, backgroundColor: remainingSeconds <= 8 ? '#A72832' : theme.socket, borderColor: theme.edge },
+            isCrest && styles.crestTimer,
+            isHarbor && styles.harborTimer,
+          ]}>
+            {remainingSeconds}s
+          </Text>
+        )}
       </View>
 
       <PrisonCamp
@@ -222,213 +189,50 @@ export const PlayerSeat: React.FC<PlayerSeatProps> = ({
         match={match}
         legalActions={legalActions}
         onSelectAction={onSelectAction}
-        animatingPawnId={animatingPawnId}
+        flightSlot={flightSlot}
         t={t}
         compact
       />
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  seatContainer: {
-    paddingHorizontal: 3,
-    paddingVertical: 4,
-    gap: 4,
-    position: 'relative',
-    borderRadius: 16,
+  seat: { flex: 1, minWidth: 0, gap: 4 },
+  forfeited: { opacity: 0.56 },
+  dock: { borderWidth: 1, position: 'relative' },
+  consoleDock: { borderLeftWidth: 3, borderBottomWidth: 3 },
+  dockArt: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  artwork: { width: '100%', height: '100%' },
+  controlsRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 },
+  tightRow: { paddingHorizontal: 3, gap: 3 },
+  crestRow: { justifyContent: 'space-between', paddingHorizontal: 11, minHeight: 54 },
+  harborRow: { justifyContent: 'space-between', paddingHorizontal: 9, minHeight: 54 },
+  avatarWrap: { position: 'relative' },
+  avatar: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1.25 },
+  crestAvatar: { width: 37, height: 37, borderWidth: 2 },
+  tightAvatar: { width: 25 },
+  botBadge: { position: 'absolute', left: -3, bottom: -4, borderWidth: 1, borderRadius: 4, paddingHorizontal: 2 },
+  botText: { fontSize: 8, fontWeight: '900' },
+  name: { fontSize: 13, fontWeight: '800' },
+  inlineName: { flex: 1, minWidth: 0 },
+  centeredName: { textAlign: 'center' },
+  consoleName: { fontVariant: ['tabular-nums'], fontWeight: '900' },
+  crestRibbon: { borderBottomWidth: 1, borderLeftWidth: 3, borderTopLeftRadius: 13, borderTopRightRadius: 13, paddingHorizontal: 6, paddingVertical: 3 },
+  harborNameplate: {
+    borderTopWidth: 1, borderLeftWidth: 3, borderBottomLeftRadius: 8, borderBottomRightRadius: 8,
+    paddingHorizontal: 6, paddingVertical: 3,
   },
-  seatContainerRight: {
-    alignItems: 'flex-end',
+  diceDock: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.25 },
+  harborDice: { borderWidth: 2, borderBottomWidth: 3 },
+  crestDice: { width: 48, height: 46, borderWidth: 0 },
+  consoleDice: { borderLeftWidth: 2, borderBottomWidth: 2 },
+  tightDice: { width: 41 },
+  readyLight: { position: 'absolute', top: 2, right: 2, borderRadius: 3, width: 5, height: 5 },
+  timer: {
+    position: 'absolute', left: 5, bottom: -4, borderRadius: 4, borderWidth: 1,
+    paddingHorizontal: 4, fontSize: 9, fontWeight: '900', fontVariant: ['tabular-nums'],
   },
-  turnAura: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: 18,
-    borderWidth: 2,
-  },
-  mainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  mainRowRight: {
-    flexDirection: 'row-reverse',
-  },
-  avatarWrap: {
-    position: 'relative',
-  },
-  aiBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    backgroundColor: '#3B82F6',
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
-  },
-  aiBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '900',
-  },
-  timerPill: {
-    position: 'absolute',
-    bottom: -6,
-    alignSelf: 'center',
-    backgroundColor: '#1E3A8A',
-    borderRadius: 8,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderWidth: 1,
-    borderColor: '#3B82F6',
-  },
-  timerPillUrgent: {
-    backgroundColor: '#E53935',
-    borderColor: '#FFA4A2',
-  },
-  timerText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '900',
-  },
-  goBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  goBadgeHumanActive: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderTopColor: '#FFFFFF',
-    borderLeftColor: '#F8FAFC',
-    borderRightColor: '#CBD5E1',
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#94A3B8',
-  },
-  goBadgeAiActive: {
-    backgroundColor: '#E53935',
-    borderWidth: 1.5,
-    borderTopColor: '#FF6B6B',
-    borderLeftColor: '#EF4444',
-    borderRightColor: '#DC2626',
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#991B1B',
-  },
-  goBadgeInactive: {
-    backgroundColor: '#162854',
-    borderWidth: 1.5,
-    borderColor: '#233C78',
-  },
-  goBadgePressed: {
-    transform: [{ translateY: 2 }],
-    borderBottomWidth: 1.5,
-  },
-  goText: {
-    color: '#1E293B',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  goTextInactive: {
-    color: '#94A3B8',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dicePlaceSocket: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: 'rgba(14, 28, 70, 0.65)',
-    borderWidth: 1.5,
-    borderColor: '#23448A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dicePlaceSocketActive: {
-    borderWidth: 2,
-    backgroundColor: 'rgba(30, 64, 150, 0.45)',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  emptyDiceSpot: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyDiceOutline: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  emojiBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#FFD54F',
-    borderWidth: 1.5,
-    borderColor: '#FFA000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  emojiText: {
-    fontSize: 18,
-  },
-  playerMeta: {
-    justifyContent: 'center',
-  },
-  playerMetaRight: {
-    alignItems: 'flex-end',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  colorDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  nameText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    flexShrink: 1,
-    maxWidth: 88,
-  },
-  scoreText: {
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 1,
-  },
+  crestTimer: { left: '46%', bottom: 3 },
+  harborTimer: { left: '44%', bottom: 27 },
 });

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Pressable,
@@ -9,18 +10,32 @@ import {
 import Svg, {
   Circle,
   Defs,
-  LinearGradient as SvgGrad,
+  Ellipse,
+  G,
+  LinearGradient,
   Path,
+  Polygon,
   Rect,
   Stop,
 } from 'react-native-svg';
 import { PlayerColor } from '../../engine/types';
 import { feedback } from '../feedback/feedback';
 import { PLAYER_PALETTES, THEME } from '../theme/tokens';
+import {
+  DEFAULT_DICE_FACE,
+  DICE_LANDING_PROGRESS,
+  DICE_TUMBLE_MS,
+  getDiceRollFrame,
+  PIP_LAYOUTS,
+} from './diceGeometry';
+
+import type { ControlStyle } from '../theme/appearance';
 
 interface InteractiveDiceProps {
+  controlStyle?: ControlStyle;
   color: PlayerColor;
   diceValue: number | null;
+  previousDiceValue?: number;
   isRolling: boolean;
   canRoll: boolean;
   onRoll?: () => void;
@@ -28,43 +43,123 @@ interface InteractiveDiceProps {
   accessibilityLabel?: string;
 }
 
-const PIP_LAYOUTS: Record<number, ReadonlyArray<[number, number]>> = {
-  1: [[1, 1]],
-  2: [
-    [0, 0],
-    [2, 2],
-  ],
-  3: [
-    [0, 0],
-    [1, 1],
-    [2, 2],
-  ],
-  4: [
-    [0, 0],
-    [0, 2],
-    [2, 0],
-    [2, 2],
-  ],
-  5: [
-    [0, 0],
-    [0, 2],
-    [1, 1],
-    [2, 0],
-    [2, 2],
-  ],
-  6: [
-    [0, 0],
-    [0, 2],
-    [1, 0],
-    [1, 2],
-    [2, 0],
-    [2, 2],
-  ],
-};
+interface FacePaint {
+  gradientId: string;
+  light: string;
+  dark: string;
+  pip: string;
+}
+
+function FaceGradient({ paint }: { paint: FacePaint }) {
+  return (
+    <LinearGradient id={paint.gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
+      <Stop offset="0%" stopColor={paint.light} />
+      <Stop offset="100%" stopColor={paint.dark} />
+    </LinearGradient>
+  );
+}
+
+function FlatDiceFace({ size, value, paint }: { size: number; value: number; paint: FacePaint }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 60 60">
+      <Defs><FaceGradient paint={paint} /></Defs>
+      <Rect width={60} height={60} rx={12} fill={`url(#${paint.gradientId})`} />
+      <Path
+        d="M 12 4 L 48 4 Q 56 4 56 12 L 56 15 Q 48 9 12 9 Q 4 9 4 15 L 4 12 Q 4 4 12 4 Z"
+        fill="#FFFFFF"
+        opacity={0.3}
+      />
+      {PIP_LAYOUTS[value].map(([row, column]) => (
+        <Circle
+          key={`${row}-${column}`}
+          cx={14 + column * 16}
+          cy={14 + row * 16}
+          r={4.8}
+          fill={paint.pip}
+        />
+      ))}
+    </Svg>
+  );
+}
+
+function TumblingDice({ size, previous, result, paint }: {
+  size: number;
+  previous: number;
+  result: number;
+  paint: FacePaint;
+}) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const startedAt = performance.now();
+    let frame: number;
+    const draw = (now: number) => {
+      const next = Math.min(1, Math.max(0, (now - startedAt) / DICE_TUMBLE_MS));
+      setProgress(next);
+      if (next < 1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const frame = getDiceRollFrame(previous, result, progress);
+  if (progress <= 0.055 || progress >= 0.97) {
+    const face = progress <= 0.055 ? previous : result;
+    return (
+      <View style={{ transform: [
+        { translateX: -frame.drift * size / 2 },
+        { translateY: -frame.lift * size / 2 },
+      ] }}>
+        <FlatDiceFace size={size} value={face} paint={paint} />
+      </View>
+    );
+  }
+
+  return (
+    <Svg
+      pointerEvents="none"
+      width={size * 3}
+      height={size * 3}
+      viewBox="-60 -60 180 180"
+      style={[styles.cube, { left: -size, top: -size }]}
+    >
+      <Defs><FaceGradient paint={paint} /></Defs>
+      <Ellipse
+        cx={30 - frame.drift * 24}
+        cy={60}
+        rx={24 - frame.lift * 9}
+        ry={4}
+        fill="#000000"
+        opacity={0.23 - frame.lift * 0.18}
+      />
+      {frame.faces.map((face) => (
+        <G key={face.number}>
+          <Polygon
+            points={face.points}
+            fill={`url(#${paint.gradientId})`}
+            stroke={paint.dark}
+            strokeWidth={0.65}
+            strokeLinejoin="round"
+          />
+          <Polygon
+            points={face.points}
+            fill={face.shade < 0 ? '#000000' : '#FFFFFF'}
+            opacity={Math.min(0.4, Math.abs(face.shade) * 0.33)}
+          />
+          {face.pips.map((points, index) => (
+            <Polygon key={index} points={points} fill={paint.pip} opacity={0.93} />
+          ))}
+        </G>
+      ))}
+    </Svg>
+  );
+}
 
 export const InteractiveDice: React.FC<InteractiveDiceProps> = ({
   color,
+  controlStyle = 'classic',
   diceValue,
+  previousDiceValue,
   isRolling,
   canRoll,
   onRoll,
@@ -72,252 +167,111 @@ export const InteractiveDice: React.FC<InteractiveDiceProps> = ({
   accessibilityLabel,
 }) => {
   const palette = PLAYER_PALETTES[color];
-  const useLightPips = color === 'RED';
-  const faceGradientId = `dieFace-${color}`;
-  const pipColor = useLightPips ? THEME.textOnDark : THEME.textOnCream;
-  const [tumbleFace, setTumbleFace] = useState<number>(diceValue ?? 6);
+  const id = useId();
+  const lightPips = color === 'RED';
+  const controlPaint = {
+    harbor: { light: '#C6F5EF', dark: '#53A5B4', pip: '#103747' },
+    crest: { light: '#FFF1BC', dark: '#D4A968', pip: '#482744' },
+    console: { light: '#FFFFFF', dark: '#B8CAD9', pip: '#142138' },
+    meadow: { light: '#F0FFCC', dark: '#A6D263', pip: '#23492E' },
+    sugar: { light: '#FFF1F0', dark: '#EF99AD', pip: '#6A283B' },
+  };
+  const paint = {
+    gradientId: `die-face-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`,
+    light: lightPips ? palette.primary : palette.light,
+    dark: lightPips ? palette.dark : palette.primary,
+    pip: lightPips ? THEME.textOnDark : THEME.textOnCream,
+    ...(controlStyle === 'classic' ? {} : controlPaint[controlStyle]),
+  };
 
-  const scaleX = useRef(new Animated.Value(1)).current;
-  const scaleY = useRef(new Animated.Value(1)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const rotateDeg = useRef(new Animated.Value(0)).current;
-  const shadowScale = useRef(new Animated.Value(1)).current;
-  const shadowOpacity = useRef(new Animated.Value(0.35)).current;
+  const previous = previousDiceValue ?? DEFAULT_DICE_FACE;
+  const displayValue = isRolling ? previous : diceValue ?? previous;
+  const [reduceMotion, setReduceMotion] = useState(false);
   const sixHaloScale = useRef(new Animated.Value(1)).current;
   const sixHaloOpacity = useRef(new Animated.Value(0)).current;
-  const breatheAnim = useRef(new Animated.Value(1)).current;
+  const rolledHere = useRef(false);
 
-  // Idle pulse when awaiting human roll
   useEffect(() => {
-    if (!canRoll || isRolling) {
-      breatheAnim.setValue(1);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breatheAnim, {
-          toValue: 1.08,
-          duration: 650,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(breatheAnim, {
-          toValue: 1,
-          duration: 650,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [canRoll, isRolling, breatheAnim]);
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    }, () => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
 
-  // Rolling Physics Animation sequence
   useEffect(() => {
-    if (!isRolling) {
-      setTumbleFace(diceValue ?? 6);
-      return;
-    }
-
+    if (!isRolling) return;
+    rolledHere.current = true;
     feedback.triggerHaptic('medium');
-    feedback.playSfx('dice_pickup', { pitchJitter: true });
-    setTimeout(() => feedback.playSfx('dice_tumble'), 50);
-
-    const faceInterval = setInterval(() => {
-      setTumbleFace(Math.floor(Math.random() * 6) + 1);
-    }, 45);
-
-    Animated.sequence([
-      // 1. Anticipation squash
-      Animated.parallel([
-        Animated.timing(scaleX, { toValue: 1.12, duration: 60, useNativeDriver: true }),
-        Animated.timing(scaleY, { toValue: 0.82, duration: 60, useNativeDriver: true }),
-        Animated.timing(translateY, { toValue: 3, duration: 60, useNativeDriver: true }),
-      ]),
-      // 2. Launch up with rotation
-      Animated.parallel([
-        Animated.timing(translateY, { toValue: -28, duration: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(translateX, { toValue: 6, duration: 150, useNativeDriver: true }),
-        Animated.timing(rotateDeg, { toValue: 24, duration: 150, useNativeDriver: true }),
-        Animated.timing(shadowScale, { toValue: 0.55, duration: 150, useNativeDriver: true }),
-        Animated.timing(shadowOpacity, { toValue: 0.15, duration: 150, useNativeDriver: true }),
-        Animated.timing(scaleX, { toValue: 0.95, duration: 150, useNativeDriver: true }),
-        Animated.timing(scaleY, { toValue: 1.05, duration: 150, useNativeDriver: true }),
-      ]),
-      // 3. Drop down
-      Animated.parallel([
-        Animated.timing(translateY, { toValue: 0, duration: 130, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.timing(translateX, { toValue: 0, duration: 130, useNativeDriver: true }),
-        Animated.timing(rotateDeg, { toValue: -6, duration: 130, useNativeDriver: true }),
-        Animated.timing(shadowScale, { toValue: 1.15, duration: 130, useNativeDriver: true }),
-        Animated.timing(shadowOpacity, { toValue: 0.45, duration: 130, useNativeDriver: true }),
-      ]),
-      // 4. Impact squash
-      Animated.parallel([
-        Animated.timing(scaleX, { toValue: 1.18, duration: 50, useNativeDriver: true }),
-        Animated.timing(scaleY, { toValue: 0.8, duration: 50, useNativeDriver: true }),
-      ]),
-      // 5. Settle
-      Animated.parallel([
-        Animated.timing(scaleX, { toValue: 1, duration: 90, easing: Easing.out(Easing.back(1.5)), useNativeDriver: true }),
-        Animated.timing(scaleY, { toValue: 1, duration: 90, easing: Easing.out(Easing.back(1.5)), useNativeDriver: true }),
-        Animated.timing(rotateDeg, { toValue: 0, duration: 90, useNativeDriver: true }),
-        Animated.timing(shadowScale, { toValue: 1, duration: 90, useNativeDriver: true }),
-        Animated.timing(shadowOpacity, { toValue: 0.35, duration: 90, useNativeDriver: true }),
-      ]),
-    ]).start(() => {
-      clearInterval(faceInterval);
-      setTumbleFace(diceValue ?? 6);
-    });
-
-    return () => clearInterval(faceInterval);
+    const tumble = setTimeout(() => feedback.playSfx('dice_tumble'), 80);
+    const landing = setTimeout(
+      () => feedback.playSfx('dice_land'),
+      DICE_TUMBLE_MS * DICE_LANDING_PROGRESS,
+    );
+    return () => {
+      clearTimeout(tumble);
+      clearTimeout(landing);
+    };
   }, [isRolling]);
 
-  // Radiating golden halo on rolling a 6
   useEffect(() => {
-    if (diceValue === 6 && !isRolling) {
-      feedback.playSfx('dice_six_bonus');
-      feedback.triggerHaptic('heavy');
-      sixHaloScale.setValue(1);
-      sixHaloOpacity.setValue(0.9);
-      Animated.parallel([
-        Animated.timing(sixHaloScale, { toValue: 1.6, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(sixHaloOpacity, { toValue: 0, duration: 380, useNativeDriver: true }),
-      ]).start();
-    }
-  }, [diceValue, isRolling]);
+    if (isRolling || !rolledHere.current) return;
+    rolledHere.current = false;
+    if (diceValue !== 6) return;
 
-  const displayValue = isRolling ? tumbleFace : diceValue ?? 6;
-  const pips = PIP_LAYOUTS[displayValue] || PIP_LAYOUTS[6];
-
-  const rotateInterpolate = rotateDeg.interpolate({
-    inputRange: [-30, 30],
-    outputRange: ['-30deg', '30deg'],
-  });
+    feedback.playSfx('dice_six_bonus');
+    feedback.triggerHaptic('heavy');
+    if (reduceMotion) return;
+    sixHaloScale.setValue(1);
+    sixHaloOpacity.setValue(0.65);
+    const halo = Animated.parallel([
+      Animated.timing(sixHaloScale, {
+        toValue: 1.6, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true,
+      }),
+      Animated.timing(sixHaloOpacity, { toValue: 0, duration: 380, useNativeDriver: true }),
+    ]);
+    halo.start();
+    return () => {
+      halo.stop();
+      sixHaloOpacity.setValue(0);
+    };
+  }, [diceValue, isRolling, reduceMotion, sixHaloOpacity, sixHaloScale]);
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      {/* Drop Shadow */}
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.dieShadow,
-          {
-            width: size - 4,
-            height: 8,
-            transform: [{ scale: shadowScale }],
-            opacity: shadowOpacity,
-          },
-        ]}
+        style={[styles.sixHalo, {
+          width: size + 14,
+          height: size + 14,
+          borderRadius: (size + 14) / 2,
+          transform: [{ scale: sixHaloScale }],
+          opacity: sixHaloOpacity,
+        }]}
       />
-
-      {/* 6 Halo */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.sixHalo,
-          {
-            width: size + 14,
-            height: size + 14,
-            borderRadius: (size + 14) / 2,
-            transform: [{ scale: sixHaloScale }],
-            opacity: sixHaloOpacity,
-          },
-        ]}
-      />
-
-      {/* Interactive Die Touch Surface */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ now: displayValue, min: 1, max: 6 }}
+        accessibilityState={{ disabled: !canRoll || isRolling, busy: isRolling }}
         disabled={!canRoll || isRolling}
         onPress={onRoll}
         hitSlop={8}
-        style={styles.pressable}
+        style={({ pressed }) => [
+          styles.pressable,
+          { width: size, height: size },
+          pressed && !isRolling && !reduceMotion && styles.pressed,
+        ]}
       >
-        <Animated.View
-          style={[
-            styles.dieWrapper,
-            {
-              width: size,
-              height: size + 4,
-              transform: [
-                { translateX },
-                { translateY },
-                { scale: breatheAnim },
-                { scaleX },
-                { scaleY },
-                { rotate: rotateInterpolate },
-              ],
-            },
-          ]}
-        >
-          {/* Bottom 3D bevel extrusion */}
-          <View
-            style={[
-              styles.dieExtrusion,
-              {
-                width: size,
-                height: size,
-                borderRadius: Math.round(size * 0.24),
-                backgroundColor: palette.dark,
-              },
-            ]}
-          />
-
-          <View
-            style={[
-              styles.dieFront,
-              { width: size, height: size, borderRadius: Math.round(size * 0.24) },
-            ]}
-          >
-            <Svg width={size} height={size} viewBox="0 0 60 60">
-              <Defs>
-                <SvgGrad id={faceGradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-                  <Stop offset="0%" stopColor={useLightPips ? palette.primary : palette.light} />
-                  <Stop offset="100%" stopColor={useLightPips ? palette.dark : palette.primary} />
-                </SvgGrad>
-              </Defs>
-
-              <Rect
-                x={0}
-                y={0}
-                width={60}
-                height={60}
-                rx={14}
-                fill={`url(#${faceGradientId})`}
-              />
-
-              {/* Specular White Shine at Top Rim */}
-              <Path
-                d="M 12 4 L 48 4 Q 56 4 56 12 L 56 15 Q 48 9 12 9 Q 4 9 4 15 L 4 12 Q 4 4 12 4 Z"
-                fill="#FFFFFF"
-                opacity={0.36}
-              />
-
-              {/* Pips */}
-              {[0, 1, 2].map((r) =>
-                [0, 1, 2].map((c) => {
-                  const hasPip = pips.some(([pr, pc]) => pr === r && pc === c);
-                  if (!hasPip) return null;
-                  const cx = 14 + c * 16;
-                  const cy = 14 + r * 16;
-                  return (
-                    <React.Fragment key={`pip_${r}_${c}`}>
-                      {/* Pip soft shadow */}
-                      <Circle cx={cx} cy={cy + 1} r={5} fill="#000000" opacity={0.25} />
-                      <Circle cx={cx} cy={cy} r={4.8} fill={pipColor} />
-                      {/* Pip catchlight */}
-                      <Circle cx={cx - 1.2} cy={cy - 1.2} r={1.5} fill="#FFFFFF" opacity={0.2} />
-                    </React.Fragment>
-                  );
-                })
-              )}
-            </Svg>
-          </View>
-        </Animated.View>
+        {isRolling && !reduceMotion && diceValue !== null ? (
+          <TumblingDice size={size} previous={previous} result={diceValue} paint={paint} />
+        ) : (
+          <FlatDiceFace size={size} value={displayValue} paint={paint} />
+        )}
       </Pressable>
     </View>
   );
@@ -327,13 +281,6 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-  },
-  dieShadow: {
-    position: 'absolute',
-    bottom: -4,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   sixHalo: {
     position: 'absolute',
@@ -342,17 +289,12 @@ const styles = StyleSheet.create({
   pressable: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dieWrapper: {
     position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  dieExtrusion: {
+  pressed: {
+    transform: [{ scale: 0.96 }],
+  },
+  cube: {
     position: 'absolute',
-    bottom: -4,
-  },
-  dieFront: {
-    overflow: 'hidden',
   },
 });

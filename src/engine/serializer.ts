@@ -13,6 +13,7 @@ export function deserializeMatch(raw: string): Match {
     throw new Error('Invalid serialized Match payload.');
   }
   const { progressVersion, ...match } = parsed;
+  match.rules.thirdSixPenaltyEnabled = match.rules.thirdSixPenaltyEnabled === true;
   if (progressVersion === undefined) {
     for (const player of match.players) {
       for (const pawn of player.pawns) {

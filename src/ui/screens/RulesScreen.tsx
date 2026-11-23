@@ -63,7 +63,7 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({ t, onBack }) => {
               • Capture : atterrir sur un pion adverse isolé hors case protégée le renvoie dans sa Base et donne 1 relance.
             </Text>
             <Text style={styles.bullet}>
-              • Trois 6 consécutifs : le 3e lancer est annulé et le tour passe immédiatement.
+              • {t.thirdSixPenaltyLabel}. {t.thirdSixPenaltyDescription}
             </Text>
             <Text style={styles.bullet}>
               • Arrivée exacte obligatoire au centre (case 57) après le couloir privé de 5 cases.

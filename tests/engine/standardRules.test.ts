@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createMatch, getLegalActions } from '../../src/engine/moves';
 import { executeAction, rollDice } from '../../src/engine/turn';
 import { FINISHED_PROGRESS, getBoardIndex } from '../../src/engine/rulesets';
+import { deserializeMatch, serializeMatch } from '../../src/engine/serializer';
 
 describe('Standard Ludo Ruleset (rules.md)', () => {
   it('LUD-001..004: initializes 2-4 players with 4 pawns in BASE and progress -1', () => {
@@ -63,16 +64,60 @@ describe('Standard Ludo Ruleset (rules.md)', () => {
     expect(executed.match.consecutiveSixes).toBe(1);
   });
 
-  it('EDGE-012 & LUD-019: three consecutive 6s cancels the third 6 and ends the turn immediately', () => {
+  it.each(['STANDARD', 'CUSTOM_PRISON'] as const)('keeps the turn through four sixes by default in %s', (rulesetId) => {
     let match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'STANDARD',
+      rulesetId,
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },
         { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
       ],
     });
+    const playerId = match.players[0].id;
+    expect(match.rules.thirdSixPenaltyEnabled).toBe(false);
+
+    for (let streak = 1; streak <= 4; streak++) {
+      const roll = rollDice(match, playerId, () => 6);
+      expect(roll.events).toContainEqual({
+        type: 'DICE_ROLLED', playerId, value: 6, cancelledByThirdSix: false,
+      });
+      const move = roll.legalActions.find((action) => action.pawnId === 'red_1');
+      expect(move).toBeDefined();
+      match = executeAction(roll.match, playerId, move!).match;
+      expect(match.currentPlayerIndex).toBe(0);
+      expect(match.status).toBe('ROLL_DICE');
+      expect(match.consecutiveSixes).toBe(streak);
+    }
+    expect(match.players[0].pawns[0].progress).toBe(18);
+  });
+
+  it('uses the default for an older save without a third-six setting', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'STANDARD',
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    const oldSave = JSON.parse(serializeMatch(match));
+    delete oldSave.rules.thirdSixPenaltyEnabled;
+    expect(deserializeMatch(JSON.stringify(oldSave)).rules.thirdSixPenaltyEnabled).toBe(false);
+  });
+
+  it('EDGE-012 & LUD-019: the enabled penalty cancels the third six and ends the turn', () => {
+    let match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'STANDARD',
+      startingPlayerIndex: 0,
+      thirdSixPenaltyEnabled: true,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    match = deserializeMatch(serializeMatch(match));
     const p1 = match.players[0].id;
 
     // 1st six -> exit red_1

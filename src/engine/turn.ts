@@ -74,8 +74,9 @@ export function rollDice(
     match.consecutiveSixes = 0;
   }
 
-  // Three consecutive 6s penalty (LUD-019 & R-25)
+  // The optional penalty ends the turn before the third six can be played.
   if (
+    match.rules.thirdSixPenaltyEnabled === true &&
     value === 6 &&
     match.consecutiveSixes >= match.rules.maxConsecutiveSixes
   ) {

@@ -23,6 +23,7 @@ interface LudoHeaderProps {
   onSettings?: () => void;
   showBack?: boolean;
   showSettings?: boolean;
+  settingsLabel?: string;
 }
 
 export const LudoHeader: React.FC<LudoHeaderProps> = ({
@@ -32,6 +33,7 @@ export const LudoHeader: React.FC<LudoHeaderProps> = ({
   onSettings,
   showBack = true,
   showSettings = true,
+  settingsLabel = 'Settings',
 }) => {
   return (
     <View style={styles.headerWrapper}>
@@ -115,6 +117,8 @@ export const LudoHeader: React.FC<LudoHeaderProps> = ({
         {/* Right Squircle Settings Gear Button */}
         {showSettings ? (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={settingsLabel}
             onPress={onSettings}
             style={({ pressed }) => [
               styles.iconBtn,

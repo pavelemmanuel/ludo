@@ -1,5 +1,5 @@
 import { createMatch } from '../engine/moves';
-import { PLAYER_COLORS } from '../engine/rulesets';
+import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS } from '../engine/rulesets';
 import {
   executeAction,
   forfeitPlayer,
@@ -41,6 +41,7 @@ export class HostServer {
     rulesetId: RulesetId;
     winMode?: WinMode;
     turnTimeoutSeconds?: number;
+    thirdSixPenaltyEnabled?: boolean;
     roomCode?: string;
     gracePeriodMs?: number;
     rng?: () => number;
@@ -56,6 +57,7 @@ export class HostServer {
       rulesetId: params.rulesetId,
       winMode: params.winMode || 'CLASSIC',
       turnTimeoutSeconds: params.turnTimeoutSeconds ?? 30,
+      thirdSixPenaltyEnabled: params.thirdSixPenaltyEnabled ?? false,
       players: [
         {
           id: 'player_host',
@@ -89,10 +91,14 @@ export class HostServer {
     rulesetId?: RulesetId;
     winMode?: WinMode;
     turnTimeoutSeconds?: number;
+    thirdSixPenaltyEnabled?: boolean;
   }): void {
     if (this.lobby.started) return;
     if (settings.rulesetId) this.lobby.rulesetId = settings.rulesetId;
     if (settings.winMode) this.lobby.winMode = settings.winMode;
+    if (settings.thirdSixPenaltyEnabled !== undefined) {
+      this.lobby.thirdSixPenaltyEnabled = settings.thirdSixPenaltyEnabled;
+    }
     if (settings.turnTimeoutSeconds !== undefined) {
       this.lobby.turnTimeoutSeconds = settings.turnTimeoutSeconds;
     }
@@ -108,6 +114,10 @@ export class HostServer {
     if (this.lobby.players.length < 2) {
       throw new Error('At least 2 players are required to start a LAN match.');
     }
+    if (this.lobby.players.length === 2) {
+      const [host, guest] = this.lobby.players;
+      guest.color = OPPOSITE_PLAYER_COLOR[host.color];
+    }
     this.lobby.started = true;
     sharedDiscovery.removeLobby(this.lobby.roomCode);
 
@@ -115,6 +125,7 @@ export class HostServer {
       playMode: 'LAN',
       rulesetId: this.lobby.rulesetId,
       winMode: this.lobby.winMode,
+      thirdSixPenaltyEnabled: this.lobby.thirdSixPenaltyEnabled,
       turnTimeoutSeconds:
         this.lobby.turnTimeoutSeconds > 0 ? this.lobby.turnTimeoutSeconds : null,
       startingPlayerIndex: 0,
@@ -166,10 +177,13 @@ export class HostServer {
           return;
         }
         const usedColors = new Set(this.lobby.players.map((p) => p.color));
+        const defaultColor = this.lobby.players.length === 1
+          ? OPPOSITE_PLAYER_COLOR[this.lobby.players[0].color]
+          : PLAYER_COLORS.find((color) => !usedColors.has(color))!;
         const availableColor =
           msg.preferredColor && !usedColors.has(msg.preferredColor)
             ? msg.preferredColor
-            : PLAYER_COLORS.find((c) => !usedColors.has(c))!;
+            : defaultColor;
         this.lobby.players.push({
           id: msg.clientId,
           name: msg.playerName.trim() || `Player ${this.lobby.players.length + 1}`,
@@ -303,8 +317,8 @@ export class HostServer {
     this.disconnectTimers.set(playerId, timer);
   }
 
-  public triggerTurnTimeout(): void {
-    if (!this.match) return;
+  public triggerTurnTimeout(expectedDeadline: number): void {
+    if (this.match?.turnDeadlineMs !== expectedDeadline || Date.now() < expectedDeadline) return;
     const res = handleTurnTimeout(this.match);
     this.match = res.match;
     this.broadcast({

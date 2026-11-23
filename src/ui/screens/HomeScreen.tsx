@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState } from 'react';
 import {
-  Animated,
-  Easing,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -14,20 +14,80 @@ import { Match } from '../../engine/types';
 import { Language, TRANSLATIONS } from '../../i18n/translations';
 import { LudoHeader } from '../components/LudoHeader';
 import { LudoWoodSign } from '../components/LudoWoodSign';
+import { PawnSettings } from '../components/PawnSettings';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
 import { feedback, useFeedbackSettings } from '../feedback/feedback';
-import { getLayoutMode, PLAYER_PALETTES, THEME } from '../theme/tokens';
 
 interface HomeScreenProps {
   language: Language;
   onChangeLanguage: (lang: Language) => void;
   savedMatch: Match | null;
   onResumeSavedMatch: () => void;
-  onSelectSingleDevice: () => void;
+  onSelectSingleDevice: (vsComputer: boolean) => void;
   onSelectLanMode: () => void;
   onSelectRulesGuide: () => void;
   onOpenSandbox?: () => void;
+}
+
+const MODE_TILES = {
+  computer: {
+    art: require('../../../assets/modes/computer.png'),
+    face: ['#FFF178', '#FFCE36', '#FA9A28'],
+    base: '#A84C0B',
+    edge: '#6E3610',
+  },
+  shared: {
+    art: require('../../../assets/modes/shared.png'),
+    face: ['#BEFF7B', '#75DF4D', '#39B548'],
+    base: '#187234',
+    edge: '#104A28',
+  },
+  lan: {
+    art: require('../../../assets/modes/lan.png'),
+    face: ['#DEAFFD', '#B375ED', '#8545D3'],
+    base: '#522288',
+    edge: '#311653',
+  },
+  rules: {
+    art: require('../../../assets/modes/rules.png'),
+    face: ['#BAECFF', '#79C8EE', '#4B9ED4'],
+    base: '#235F90',
+    edge: '#153B60',
+  },
+} as const;
+
+function ModeTile({ mode, label, onPress, hint }: {
+  mode: keyof typeof MODE_TILES;
+  label: string;
+  onPress: () => void;
+  hint?: string;
+}) {
+  const tile = MODE_TILES[mode];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={() => {
+        feedback.playSfx('ui_card_toggle');
+        feedback.triggerHaptic('light');
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.tile,
+        { backgroundColor: tile.base, borderColor: tile.edge },
+        pressed && styles.tilePressed,
+      ]}
+    >
+      <LinearGradient colors={tile.face} style={styles.tileFace}>
+        <Image accessible={false} source={tile.art} resizeMode="contain" fadeDuration={0} style={styles.tileArt} />
+        <View style={[styles.tileLabelStrip, { backgroundColor: tile.edge }]}>
+          <Text style={styles.tileLabel}>{label}</Text>
+        </View>
+      </LinearGradient>
+    </Pressable>
+  );
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -40,39 +100,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectRulesGuide,
   onOpenSandbox,
 }) => {
-  const { width, height } = useWindowDimensions();
-  const layoutMode = getLayoutMode(width, height);
-  const isTablet = layoutMode !== 'phone-portrait';
+  const { width } = useWindowDimensions();
   const t = TRANSLATIONS[language];
   const { settings, updateSettings } = useFeedbackSettings();
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-
-  const enterAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(enterAnim, {
-      toValue: 1,
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [enterAnim]);
-
-  const translateY = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [20, 0],
-  });
-
-  const signWidth = Math.min(width - 32, isTablet ? 420 : 330);
+  const signWidth = Math.min(width - 32, 320);
 
   return (
     <TabletopBackdrop>
-      {/* Top Header matching reference image (Back, Player 340, 1250 Coins, Settings Gear) */}
       <LudoHeader
-        playerName="Player 340"
-        coins={1250}
+        playerName={t.appTitle}
         showBack={false}
-        showSettings={true}
+        settingsLabel={t.settingsLabel}
         onSettings={() => {
           feedback.playSfx('ui_card_toggle');
           setShowSettingsModal(true);
@@ -80,182 +119,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       />
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          isTablet && styles.contentTablet,
-        ]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View
-          style={{ gap: isTablet ? 20 : 16, opacity: enterAnim, transform: [{ translateY }] }}
-        >
-          {/* Wooden Plank Sign with 3D LUDO bubble letters & two 3D white dice */}
-          <View style={styles.signWrapper}>
-            <LudoWoodSign width={signWidth} />
-          </View>
-
-          {/* Resume Saved Match Plaque */}
-          {savedMatch && (
-            <View style={styles.resumePlaque}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.resumeTitle}>{t.resumeSavedMatch}</Text>
-                <Text style={styles.resumeSub}>
-                  {savedMatch.rules.rulesetId === 'CUSTOM_PRISON'
-                    ? t.customPrisonRuleset
-                    : t.standardRuleset}{' '}
-                  • {t.turnLabel} #{savedMatch.turnNumber} •{' '}
-                  {savedMatch.players.map((p) => p.name).join(', ')}
-                </Text>
-              </View>
-              <TactileButton
-                label="▶"
-                variant="brass"
-                compact
-                onPress={onResumeSavedMatch}
-              />
+        <View style={styles.sign}>
+          <LudoWoodSign width={signWidth} />
+        </View>
+        {savedMatch && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.resumeSavedMatch}
+            onPress={onResumeSavedMatch}
+            style={({ pressed }) => [styles.resumePlaque, pressed && styles.controlPressed]}
+          >
+            <View style={styles.modeCopy}>
+              <Text style={styles.resumeTitle}>{t.resumeSavedMatch}</Text>
+              <Text style={styles.resumeSub} numberOfLines={2}>
+                {t.turnLabel} #{savedMatch.turnNumber} • {savedMatch.players.map((p) => p.name).join(', ')}
+              </Text>
             </View>
-          )}
+            <Text style={styles.resumeIcon}>▶</Text>
+          </Pressable>
+        )}
 
-          {/* Mode Cardstock Sheets */}
-          <View style={[styles.modesGrid, isTablet && styles.modesGridTablet]}>
-            {/* Single Device Mode */}
-            <View style={[styles.arcadeCard, isTablet && styles.cardHalf]}>
-              <View style={styles.cardHeaderRow}>
-                <View
-                  style={[
-                    styles.enamelDot,
-                    { backgroundColor: PLAYER_PALETTES.RED.primary },
-                  ]}
-                />
-                <Text style={styles.cardTitle}>{t.singleDeviceMode}</Text>
-              </View>
-              <Text style={styles.cardDesc}>{t.singleDeviceDesc}</Text>
-              <View style={styles.pillsRow}>
-                <Text style={styles.tagPill}>{t.standardRuleset}</Text>
-                <Text style={[styles.tagPill, styles.tagPillGold]}>
-                  {t.customPrisonRuleset}
-                </Text>
-              </View>
-              <TactileButton
-                label={t.singleDeviceMode}
-                variant="brass"
-                onPress={onSelectSingleDevice}
-                style={{ marginTop: 4 }}
-              />
-            </View>
+        <View style={styles.tileRow}>
+          <ModeTile mode="computer" label={t.computerMode} onPress={() => onSelectSingleDevice(true)} />
+          <ModeTile mode="shared" label={t.singleDeviceMode} onPress={() => onSelectSingleDevice(false)} />
+        </View>
+        <View style={styles.tileRow}>
+          <ModeTile mode="lan" label={t.lanMode} hint={t.lanModeDesc} onPress={onSelectLanMode} />
+          <ModeTile mode="rules" label={t.rulesGuide} onPress={onSelectRulesGuide} />
+        </View>
 
-            {/* LAN Multiplayer Mode */}
-            <View style={[styles.arcadeCard, isTablet && styles.cardHalf]}>
-              <View style={styles.cardHeaderRow}>
-                <View
-                  style={[
-                    styles.enamelDot,
-                    { backgroundColor: PLAYER_PALETTES.BLUE.primary },
-                  ]}
-                />
-                <Text style={styles.cardTitle}>{t.lanMode}</Text>
-              </View>
-              <Text style={styles.cardDesc}>{t.lanModeDesc}</Text>
-              <View style={styles.pillsRow}>
-                <Text style={styles.tagPill}>Wi-Fi / Hotspot</Text>
-                <Text style={[styles.tagPill, styles.tagPillEmerald]}>
-                  iOS & Android
-                </Text>
-              </View>
-              <TactileButton
-                label={t.lanMode}
-                variant="walnut"
-                onPress={onSelectLanMode}
-                style={{ marginTop: 4 }}
-              />
-            </View>
-          </View>
-
-          {/* Quick Settings & Language Pill Bar */}
-          <View style={styles.quickBar}>
-            <View style={styles.segmentedSlot}>
-              {(['fr', 'en'] as const).map((lang) => {
-                const active = language === lang;
-                return (
-                  <Pressable
-                    key={lang}
-                    onPress={() => {
-                      feedback.triggerHaptic('light');
-                      feedback.playSfx('ui_card_toggle', { pitchJitter: true });
-                      onChangeLanguage(lang);
-                    }}
-                    style={[
-                      styles.segmentPill,
-                      active && styles.segmentPillActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        active && styles.segmentTextActive,
-                      ]}
-                    >
-                      {lang === 'fr' ? 'FR' : 'EN'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.segmentedSlot}>
-              {(
-                [
-                  { key: 'sfxEnabled', label: 'SFX' },
-                  { key: 'musicEnabled', label: 'MUS' },
-                  { key: 'hapticsEnabled', label: 'VIB' },
-                ] as const
-              ).map((item) => {
-                const active = settings[item.key];
-                return (
-                  <Pressable
-                    key={item.key}
-                    onPress={() => {
-                      feedback.triggerHaptic('light');
-                      feedback.playSfx('ui_card_toggle');
-                      updateSettings({ [item.key]: !active });
-                    }}
-                    style={[
-                      styles.segmentPill,
-                      active && styles.segmentPillActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        active && styles.segmentTextActive,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Bottom Utility Actions */}
-          <View style={styles.bottomRow}>
-            <TactileButton
-              label={t.rulesGuide}
-              variant="cream"
-              onPress={onSelectRulesGuide}
-              style={{ flex: 1 }}
-            />
-            {onOpenSandbox && (
-              <TactileButton
-                label="UI Sandbox"
-                variant="walnut"
-                onPress={onOpenSandbox}
-                style={{ flex: 0.7 }}
-              />
-            )}
-          </View>
-        </Animated.View>
+        {onOpenSandbox && (
+          <Pressable accessibilityRole="button" onPress={onOpenSandbox} style={styles.utilityButton}>
+            <Text style={styles.utilityText}>UI Sandbox</Text>
+          </Pressable>
+        )}
       </ScrollView>
 
       {/* Settings Modal */}
@@ -267,73 +167,81 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Settings</Text>
-
-            <View style={styles.modalSection}>
-              <Text style={styles.modalSectionLabel}>Language / Langue</Text>
-              <View style={styles.modalBtnRow}>
-                {(['fr', 'en'] as const).map((lang) => (
-                  <Pressable
-                    key={lang}
-                    onPress={() => onChangeLanguage(lang)}
-                    style={[
-                      styles.modalOptionBtn,
-                      language === lang && styles.modalOptionActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.modalOptionText,
-                        language === lang && styles.modalOptionTextActive,
-                      ]}
-                    >
-                      {lang === 'fr' ? 'Français' : 'English'}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.modalSection}>
-              <Text style={styles.modalSectionLabel}>Sound & Vibration</Text>
-              <View style={styles.modalBtnRow}>
-                {(
-                  [
-                    { key: 'sfxEnabled', label: 'Sound FX' },
-                    { key: 'musicEnabled', label: 'Music' },
-                    { key: 'hapticsEnabled', label: 'Vibration' },
-                  ] as const
-                ).map((item) => {
-                  const active = settings[item.key];
-                  return (
+            <Text style={styles.modalTitle}>{t.settingsLabel}</Text>
+            <ScrollView
+              style={styles.modalScroll}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.modalCardContent}
+            >
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionLabel}>Language / Langue</Text>
+                <View style={styles.modalBtnRow}>
+                  {(['fr', 'en'] as const).map((lang) => (
                     <Pressable
-                      key={item.key}
-                      onPress={() => updateSettings({ [item.key]: !active })}
+                      key={lang}
+                      onPress={() => onChangeLanguage(lang)}
                       style={[
                         styles.modalOptionBtn,
-                        active && styles.modalOptionActive,
+                        language === lang && styles.modalOptionActive,
                       ]}
                     >
                       <Text
                         style={[
                           styles.modalOptionText,
-                          active && styles.modalOptionTextActive,
+                          language === lang && styles.modalOptionTextActive,
                         ]}
                       >
-                        {item.label}: {active ? 'ON' : 'OFF'}
+                        {lang === 'fr' ? 'Français' : 'English'}
                       </Text>
                     </Pressable>
-                  );
-                })}
+                  ))}
+                </View>
               </View>
-            </View>
 
-            <TactileButton
-              label={t.back}
-              variant="brass"
-              compact
-              onPress={() => setShowSettingsModal(false)}
-            />
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionLabel}>Sound & Vibration</Text>
+                <View style={styles.modalBtnRow}>
+                  {(
+                    [
+                      { key: 'sfxEnabled', label: 'Sound FX' },
+                      { key: 'musicEnabled', label: 'Music' },
+                      { key: 'hapticsEnabled', label: 'Vibration' },
+                    ] as const
+                  ).map((item) => {
+                    const active = settings[item.key];
+                    return (
+                      <Pressable
+                        key={item.key}
+                        onPress={() => updateSettings({ [item.key]: !active })}
+                        style={[
+                          styles.modalOptionBtn,
+                          active && styles.modalOptionActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.modalOptionText,
+                            active && styles.modalOptionTextActive,
+                          ]}
+                        >
+                          {item.label}: {active ? 'ON' : 'OFF'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <PawnSettings t={t} />
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              <TactileButton
+                label={t.back}
+                variant="brass"
+                compact
+                onPress={() => setShowSettingsModal(false)}
+              />
+            </View>
           </View>
         </View>
       </Modal>
@@ -344,149 +252,71 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 24,
-    maxWidth: 920,
+    gap: 12,
+    maxWidth: 448,
     width: '100%',
     alignSelf: 'center',
   },
-  contentTablet: {
-    paddingHorizontal: 28,
-  },
-  signWrapper: {
-    alignItems: 'center',
-    marginVertical: 4,
-  },
-  resumePlaque: {
-    backgroundColor: '#162C6E',
-    borderColor: '#FFB800',
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderBottomColor: '#0E1D4A',
+  sign: { alignItems: 'center' },
+  tileRow: { flexDirection: 'row', gap: 12 },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    aspectRatio: 1,
+    borderWidth: 1.5,
     borderRadius: 16,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    borderCurve: 'continuous',
+    paddingBottom: 6,
   },
-  resumeTitle: {
-    color: '#FFD54F',
+  tilePressed: { paddingBottom: 2, paddingTop: 4 },
+  tileFace: {
+    flex: 1,
+    borderRadius: 13,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: '#FFFFFF70',
+    overflow: 'hidden',
+  },
+  tileArt: {
+    flex: 1,
+    alignSelf: 'center',
+    width: '90%',
+    marginTop: 4,
+    marginBottom: 3,
+  },
+  tileLabelStrip: {
+    minHeight: 30,
+    justifyContent: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+  },
+  tileLabel: {
+    color: '#FFFFFF',
+    textAlign: 'center',
     fontSize: 14,
     fontWeight: '900',
   },
-  resumeSub: {
-    color: '#E0E7FF',
-    fontSize: 12,
-    marginTop: 2,
-    opacity: 0.9,
-  },
-  modesGrid: {
-    gap: 14,
-  },
-  modesGridTablet: {
-    flexDirection: 'row',
-  },
-  arcadeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#D4E1F5',
-    borderBottomWidth: 5,
-    borderBottomColor: '#94A3B8',
-    padding: 18,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  cardHalf: {
-    flex: 1,
-  },
-  cardHeaderRow: {
+  modeCopy: { flex: 1, minWidth: 0, gap: 3 },
+  controlPressed: { opacity: 0.75 },
+  resumePlaque: {
+    minHeight: 54,
+    backgroundColor: '#192F55',
+    borderColor: '#465C7E',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  enamelDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-  },
-  cardTitle: {
-    color: '#1E293B',
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  cardDesc: {
-    color: '#64748B',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  tagPill: {
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    color: '#334155',
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  tagPillGold: {
-    backgroundColor: '#FFF8E1',
-    borderColor: '#FFB800',
-    color: '#B45309',
-  },
-  tagPillEmerald: {
-    backgroundColor: '#E8F8F0',
-    borderColor: '#00C853',
-    color: '#065F46',
-  },
-  quickBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 10,
-    marginTop: 2,
-  },
-  segmentedSlot: {
-    flexDirection: 'row',
-    backgroundColor: '#122557',
-    borderRadius: 12,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: '#2A4E9E',
-    gap: 4,
-  },
-  segmentPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  segmentPillActive: {
-    backgroundColor: '#FFB800',
-  },
-  segmentText: {
-    color: '#A5BBE6',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  segmentTextActive: {
-    color: '#1E293B',
-    fontWeight: '900',
-  },
-  bottomRow: {
-    flexDirection: 'row',
     gap: 12,
   },
+  resumeTitle: { color: '#FFE0A3', fontSize: 14, fontWeight: '800' },
+  resumeSub: { color: '#CCD9ED', fontSize: 12 },
+  resumeIcon: { color: '#FFE0A3', fontSize: 16 },
+  utilityButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignSelf: 'center' },
+  utilityText: { color: '#AAC1E4', fontSize: 13, fontWeight: '700', textAlign: 'center' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
@@ -497,19 +327,27 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 380,
+    maxHeight: '100%',
+    flexGrow: 0,
     backgroundColor: '#162C6E',
     borderRadius: 20,
     borderWidth: 2,
     borderColor: '#3B82F6',
-    padding: 20,
-    gap: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.5,
     shadowRadius: 12,
     elevation: 10,
   },
+  modalScroll: { flexGrow: 0, flexShrink: 1 },
+  modalCardContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 16,
+  },
+  modalFooter: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 },
   modalTitle: {
+    marginTop: 16,
     color: '#FFFFFF',
     fontSize: 20,
     fontWeight: '900',

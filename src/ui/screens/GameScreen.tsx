@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
+  LayoutChangeEvent,
   Modal,
   Pressable,
   ScrollView,
@@ -10,14 +12,15 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { chooseAIAction } from '../../engine/ai';
 import { getLegalActions } from '../../engine/moves';
 import {
   BASE_SLOT_COORDS,
-  COLOR_START_OFFSETS,
   getBoardIndex,
   getPawnPathCoordinate,
   MAIN_TRACK_COORDS,
+  PLAYER_COLORS,
   STAR_SQUARE_INDICES,
 } from '../../engine/rulesets';
 import {
@@ -29,17 +32,22 @@ import {
 import { GameEvent, LegalAction, Match } from '../../engine/types';
 import { Translations } from '../../i18n/translations';
 import { HostServer } from '../../lan/hostServer';
+import type { HostToClientMessage } from '../../lan/protocol';
 import { PeerClient } from '../../lan/peerClient';
 import {
   clearSavedSingleDeviceMatch,
   saveSingleDeviceMatch,
 } from '../../storage/matchStorage';
-import { LudoBoard } from '../components/LudoBoard';
-import { LudoHeader } from '../components/LudoHeader';
+import { DICE_TUMBLE_MS } from '../components/diceGeometry';
+import { AnimatingPawn, LudoBoard } from '../components/LudoBoard';
+import { PawnFlight, PawnFlightAnimation } from '../components/PawnFlightAnimation';
+import { PawnSettings } from '../components/PawnSettings';
 import { PlayerSeat } from '../components/PlayerSeat';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
 import { feedback } from '../feedback/feedback';
+import { CONTROL_THEMES } from '../theme/appearance';
+import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
 import { getLayoutMode, PLAYER_PALETTES } from '../theme/tokens';
 
 interface GameScreenProps {
@@ -51,6 +59,17 @@ interface GameScreenProps {
   onExitToHome: () => void;
 }
 
+type DiceRolledEvent = Extract<GameEvent, { type: 'DICE_ROLLED' }>;
+type MatchUpdate = Pick<Extract<HostToClientMessage, { type: 'MATCH_STATE' }>, 'match' | 'events'>;
+type BoardMove = AnimatingPawn & {
+  kind: 'exit' | 'move';
+  stepDuration: number;
+  landing?: 'safe' | 'finish' | 'victory';
+};
+
+const DICE_RESULT_HOLD_MS = 100;
+const PAWN_DURATION_SCALE = { slow: 2, normal: 1.5, fast: 1 };
+
 export const GameScreen: React.FC<GameScreenProps> = ({
   initialMatch,
   localPlayerId,
@@ -60,13 +79,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   onExitToHome,
 }) => {
   const { width, height } = useWindowDimensions();
+  const { speed: pawnSpeed, appearance } = usePawnPreferences();
   const layoutMode = getLayoutMode(width, height);
   const isTabletLandscape = layoutMode === 'tablet-landscape' && width >= 564;
 
   const [match, setMatch] = useState<Match>(initialMatch);
-  const [isRollingAnim, setIsRollingAnim] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [dicePresentation, setDicePresentation] = useState<{
+    roll: DiceRolledEvent;
+    isRolling: boolean;
+  } | null>(null);
+  const [lastDiceByPlayer, setLastDiceByPlayer] = useState<Record<string, number>>(() => {
+    const player = initialMatch.players[initialMatch.currentPlayerIndex];
+    return player && initialMatch.diceValue !== null ? { [player.id]: initialMatch.diceValue } : {};
+  });
+  const [pendingLanUpdates, setPendingLanUpdates] = useState<MatchUpdate[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [portraitRailHeights, setPortraitRailHeights] = useState({ top: 0, bottom: 0 });
   const [disambiguationActions, setDisambiguationActions] = useState<
     LegalAction[] | null
   >(null);
@@ -74,16 +102,17 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [captureShakeTrigger, setCaptureShakeTrigger] = useState(0);
   const [impactCoord, setImpactCoord] = useState<[number, number] | null>(null);
   const [showGameMenu, setShowGameMenu] = useState(false);
-  const [animatingPawn, setAnimatingPawn] = useState<{
-    pawnId: string;
-    color: any;
-    row: number;
-    col: number;
-    hopY?: Animated.Value;
-  } | null>(null);
-  const hopAnim = useRef(new Animated.Value(0)).current;
+  const [boardMove, setBoardMove] = useState<BoardMove | null>(null);
+  const [pawnFlight, setPawnFlight] = useState<PawnFlight | null>(null);
+  const [pendingTurnChange, setPendingTurnChange] = useState(false);
+  const moveProgress = useRef(new Animated.Value(0)).current;
+  const screenRef = useRef<View>(null);
+  const boardSurfaceRef = useRef<View>(null);
+  const prisonSlotRef = useRef<View>(null);
 
-  const animLockRef = useRef(false);
+  const lastLanActionIntentAt = useRef(0);
+  const diceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastLanRollIntentAt = useRef(0);
   const boardScale = useRef(new Animated.Value(0.94)).current;
   const boardOpacity = useRef(new Animated.Value(0)).current;
 
@@ -106,8 +135,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   }, [boardOpacity, boardScale]);
 
   const currentPlayer = match.players[match.currentPlayerIndex];
+  const isPresentingDice = dicePresentation !== null;
+  const isMovingPawn = boardMove !== null || pawnFlight !== null;
+  const isUpdatingLan = pendingLanUpdates.length > 0;
   const legalActions =
-    match.status === 'SELECT_PAWN' && !isAnimating
+    match.status === 'SELECT_PAWN' && !isMovingPawn && !isPresentingDice && !isUpdatingLan
       ? getLegalActions(match)
       : [];
 
@@ -118,14 +150,122 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const canRoll =
     match.status === 'ROLL_DICE' &&
-    !isAnimating &&
-    !animLockRef.current &&
+    !isMovingPawn &&
+    !isPresentingDice &&
+    !isUpdatingLan &&
     isLocalTurn;
 
+  useEffect(() => () => {
+    if (diceTimer.current !== null) clearTimeout(diceTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingTurnChange || isMovingPawn) return;
+    feedback.playTransition('turn_change');
+    feedback.triggerHaptic('selection');
+    setPendingTurnChange(false);
+  }, [isMovingPawn, pendingTurnChange]);
+
+  useEffect(() => {
+    if (!boardMove) return;
+
+    let cancelled = false;
+    let progressListener: string | undefined;
+    let lastLanding = 0;
+    const { stepDuration } = boardMove;
+    const steps = boardMove.path.length - 1;
+    const animation = Animated.timing(moveProgress, {
+      toValue: steps,
+      duration: steps * stepDuration,
+      easing: boardMove.kind === 'exit' ? Easing.inOut(Easing.quad) : Easing.linear,
+      useNativeDriver: true,
+    });
+    const land = (reduceMotion: boolean) => {
+      if (cancelled) return;
+      setBoardMove(null);
+      if (!reduceMotion) setImpactCoord(boardMove.path[steps]);
+      if (boardMove.landing === 'safe') feedback.playSfx('peg_safe_tile');
+      if (boardMove.landing === 'finish' || boardMove.landing === 'victory') {
+        feedback.playSfx('peg_home_finish');
+        feedback.triggerHaptic('success');
+      }
+      if (boardMove.landing === 'victory') feedback.playTransition('victory_fanfare');
+    };
+    const playLanding = (stepIndex: number) => {
+      feedback.playSfx('peg_hop_step', { stepIndex });
+      feedback.triggerHaptic('light');
+    };
+    const playReachedLanding = (progress: number) => {
+      const reached = Math.min(steps, Math.floor(progress));
+      if (cancelled || reached <= lastLanding) return;
+      lastLanding = reached;
+      playLanding(reached - 1);
+    };
+    const start = (reduceMotion: boolean) => {
+      if (cancelled) return;
+      if (reduceMotion) {
+        playLanding(0);
+        land(true);
+        return;
+      }
+      // Whole steps are the frames where the pawn reaches the next square.
+      progressListener = moveProgress.addListener(({ value }) => playReachedLanding(value));
+      animation.start(({ finished }) => {
+        if (!finished || cancelled) return;
+        playReachedLanding(steps);
+        land(false);
+      });
+    };
+    AccessibilityInfo.isReduceMotionEnabled().then(start, () => start(false));
+
+    return () => {
+      cancelled = true;
+      if (progressListener !== undefined) moveProgress.removeListener(progressListener);
+      animation.stop();
+    };
+  }, [boardMove, moveProgress]);
+
+  const presentDiceRoll = (roll: DiceRolledEvent) => {
+    if (diceTimer.current !== null) clearTimeout(diceTimer.current);
+    setDicePresentation({ roll, isRolling: true });
+    diceTimer.current = setTimeout(() => {
+      setLastDiceByPlayer((lastResults) => ({ ...lastResults, [roll.playerId]: roll.value }));
+      setDicePresentation({ roll, isRolling: false });
+      diceTimer.current = setTimeout(() => {
+        setDicePresentation(null);
+        diceTimer.current = null;
+      }, DICE_RESULT_HOLD_MS);
+    }, DICE_TUMBLE_MS);
+  };
+
+  const showCaptureImpact = useCallback((captured: Extract<PawnFlight, { kind: 'capture' }>, reduceMotion: boolean) => {
+    feedback.playSfx('capture_impact');
+    feedback.triggerHaptic('heavy');
+    if (!reduceMotion) {
+      setImpactCoord([...captured.from]);
+      setCaptureShakeTrigger((count) => count + 1);
+    }
+  }, []);
+
+  const completeFlight = useCallback((flight: PawnFlight) => {
+    if (flight.kind === 'release') {
+      feedback.playSfx('prison_release');
+      feedback.triggerHaptic('success');
+    } else if (flight.baseDestination) {
+      feedback.playSfx('capture_knockback');
+    } else {
+      feedback.playSfx('prison_lock');
+      feedback.triggerHaptic('medium');
+    }
+    setPawnFlight((current) => current === flight ? null : current);
+  }, []);
+
   const triggerGameEventsFeedback = (events: GameEvent[], nextMatch: Match) => {
+    const durationScale = PAWN_DURATION_SCALE[pawnSpeed];
     let notice: string | null = null;
     for (const ev of events) {
       if (ev.type === 'DICE_ROLLED') {
+        presentDiceRoll(ev);
         if (ev.cancelledByThirdSix) {
           feedback.playTransition('tension_sixes');
           feedback.triggerHaptic('heavy');
@@ -134,56 +274,72 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           feedback.triggerHaptic('selection');
         }
       }
-      if (ev.type === 'PAWN_MOVED') {
-        const owner = nextMatch.players.find((p) =>
-          p.pawns.some((pw) => pw.id === ev.pawnId)
+      if (ev.type === 'PAWN_MOVED' || ev.type === 'PAWN_EXITED' || ev.type === 'PAWN_RELEASED') {
+        const owner = nextMatch.players.find((player) =>
+          player.pawns.some((pawn) => pawn.id === ev.pawnId)
         );
-        const movedPawn = owner?.pawns.find((pw) => pw.id === ev.pawnId);
-        if (owner && movedPawn) {
-          if (movedPawn.state === 'TRACK') {
-            const bIdx = getBoardIndex(owner.color, ev.toProgress);
-            if (bIdx !== null) {
-              setImpactCoord(MAIN_TRACK_COORDS[bIdx]);
-              if (
-                nextMatch.rules.safeSquaresEnabled &&
-                STAR_SQUARE_INDICES.has(bIdx)
-              ) {
-                setTimeout(() => feedback.playSfx('peg_safe_tile'), 160);
-              }
-            }
-          } else if (movedPawn.state === 'HOME_PATH') {
-            setImpactCoord(getPawnPathCoordinate(owner.color, ev.toProgress));
+        if (!owner) continue;
+        const slot = owner.pawns.findIndex((pawn) => pawn.id === ev.pawnId);
+        const base = BASE_SLOT_COORDS[owner.color][slot];
+        if (ev.type === 'PAWN_RELEASED') {
+          setPawnFlight({
+            kind: 'release',
+            pawnId: ev.pawnId,
+            color: owner.color,
+            fromCampId: ev.fromCampPlayerId,
+            baseDestination: base,
+            durationScale,
+          });
+        } else {
+          const path = ev.type === 'PAWN_EXITED'
+            ? [base, MAIN_TRACK_COORDS[ev.boardIndex]]
+            : Array.from({ length: ev.toProgress - ev.fromProgress + 1 }, (_, step) =>
+                getPawnPathCoordinate(owner.color, ev.fromProgress + step)
+              );
+          const pawn = owner.pawns[slot];
+          const landingIndex = getBoardIndex(owner.color, pawn.progress);
+          const landing = pawn.state === 'FINISHED'
+            ? nextMatch.status === 'GAME_OVER' ? 'victory' : 'finish'
+            : landingIndex !== null && nextMatch.rules.safeSquaresEnabled && STAR_SQUARE_INDICES.has(landingIndex)
+            ? 'safe'
+            : undefined;
+          moveProgress.setValue(0);
+          setBoardMove({
+            pawnId: pawn.id,
+            color: owner.color,
+            kind: ev.type === 'PAWN_EXITED' ? 'exit' : 'move',
+            stepDuration: (ev.type === 'PAWN_EXITED' ? 320 : 130) * durationScale,
+            path,
+            progress: moveProgress,
+            landing,
+          });
+        }
+      }
+      if (ev.type === 'PAWN_CAPTURED') {
+        const pawns = nextMatch.players.flatMap((player) => player.pawns);
+        const attacker = pawns.find((pawn) => pawn.id === ev.captorPawnId);
+        const owner = nextMatch.players.find((player) =>
+          player.pawns.some((pawn) => pawn.id === ev.capturedPawnId)
+        );
+        if (attacker && owner) {
+          const slot = owner.pawns.findIndex((pawn) => pawn.id === ev.capturedPawnId);
+          const boardIndex = getBoardIndex(attacker.color, attacker.progress);
+          if (boardIndex !== null) {
+            setPawnFlight({
+              kind: 'capture',
+              pawnId: ev.capturedPawnId,
+              color: owner.pawns[slot].color,
+              from: MAIN_TRACK_COORDS[boardIndex],
+              baseDestination: ev.outcome === 'BASE' ? BASE_SLOT_COORDS[owner.color][slot] : null,
+              durationScale,
+            });
           }
         }
       }
-      if (ev.type === 'PAWN_FINISHED') {
-        feedback.playSfx('peg_home_finish');
-        feedback.triggerHaptic('success');
-      }
-      if (ev.type === 'PAWN_CAPTURED') {
-        setTimeout(() => {
-          feedback.playSfx('capture_impact');
-          feedback.triggerHaptic('heavy');
-          setCaptureShakeTrigger((c) => c + 1);
-          if (ev.outcome === 'PRISON') {
-            setTimeout(() => {
-              feedback.playSfx('prison_lock');
-              feedback.triggerHaptic('medium');
-            }, 130);
-          } else {
-            setTimeout(() => feedback.playSfx('capture_knockback'), 100);
-          }
-        }, 120);
-      }
-      if (ev.type === 'PAWN_RELEASED') {
-        feedback.playSfx('prison_release');
-        feedback.triggerHaptic('success');
-      }
       if (ev.type === 'TURN_ENDED') {
-        feedback.playTransition('turn_change');
-        feedback.triggerHaptic('selection');
+        setPendingTurnChange(true);
       }
-      if (ev.type === 'MATCH_WON') {
+      if (ev.type === 'MATCH_WON' && !events.some((event) => event.type === 'PAWN_FINISHED')) {
         feedback.playTransition('victory_fanfare');
         feedback.triggerHaptic('success');
       }
@@ -192,34 +348,30 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setStatusMessage(notice);
   };
 
-  // Subscribe to LAN updates if in LAN mode
+  // Present server-confirmed updates in order, even if a spectator receives
+  // the next turn while the previous animation is still playing.
   useEffect(() => {
-    if (hostServer) {
-      const unsub = hostServer.onMessage((msg) => {
-        if (msg.type === 'MATCH_STATE') {
-          setMatch({ ...msg.match });
-          triggerGameEventsFeedback(msg.events, msg.match);
-        } else if (msg.type === 'PLAYER_FORFEITED') {
-          setMatch({ ...msg.match });
-        }
-      });
-      return unsub;
-    }
-    if (peerClient) {
-      const unsub = peerClient.onMessage((msg) => {
-        if (msg.type === 'MATCH_STATE') {
-          setMatch({ ...msg.match });
-          triggerGameEventsFeedback(msg.events, msg.match);
-        } else if (msg.type === 'PLAYER_FORFEITED') {
-          setMatch({ ...msg.match });
-        } else if (msg.type === 'ACTION_REJECTED') {
-          setStatusMessage(msg.reason);
-        }
-      });
-      return unsub;
-    }
-    return undefined;
-  }, [hostServer, peerClient]);
+    const transport = hostServer ?? peerClient;
+    return transport?.onMessage((msg) => {
+      if (msg.type === 'MATCH_STATE' || msg.type === 'PLAYER_FORFEITED') {
+        const update = {
+          match: msg.match,
+          events: msg.type === 'MATCH_STATE' ? msg.events : [],
+        };
+        setPendingLanUpdates((pending) => [...pending, update]);
+      } else if (msg.type === 'ACTION_REJECTED' && msg.targetPlayerId === localPlayerId) {
+        setStatusMessage(msg.reason);
+      }
+    });
+  }, [hostServer, peerClient, localPlayerId]);
+
+  useEffect(() => {
+    if (isMovingPawn || isPresentingDice || pendingLanUpdates.length === 0) return;
+    const [update] = pendingLanUpdates;
+    setPendingLanUpdates((pending) => pending.slice(1));
+    setMatch({ ...update.match });
+    triggerGameEventsFeedback(update.events, update.match);
+  }, [pendingLanUpdates, isMovingPawn, isPresentingDice]);
 
   // Auto-save Single-Device matches
   useEffect(() => {
@@ -234,14 +386,15 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   // Per-turn countdown timer
   useEffect(() => {
-    if (!match.turnDeadlineMs || match.status === 'GAME_OVER') {
+    const deadline = match.turnDeadlineMs;
+    if (!deadline || match.status === 'GAME_OVER') {
       setRemainingSeconds(null);
       return;
     }
     const interval = setInterval(() => {
       const diffSec = Math.max(
         0,
-        Math.ceil((match.turnDeadlineMs! - Date.now()) / 1000)
+        Math.ceil((deadline - Date.now()) / 1000)
       );
       setRemainingSeconds(diffSec);
       if (diffSec <= 0) {
@@ -251,19 +404,20 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           setMatch(res.match);
           triggerGameEventsFeedback(res.events, res.match);
         } else if (hostServer) {
-          hostServer.triggerTurnTimeout();
+          hostServer.triggerTurnTimeout(deadline);
         }
       }
     }, 350);
     return () => clearInterval(interval);
-  }, [match.turnDeadlineMs, match.status, match.turnNumber, match.diceValue]);
+  }, [match.turnDeadlineMs, match.status, match.turnNumber, match.diceValue, pawnSpeed]);
 
   // AI turn automation in Single-Device mode
   useEffect(() => {
     if (
       match.playMode !== 'SINGLE_DEVICE' ||
       match.status === 'GAME_OVER' ||
-      isAnimating
+      isMovingPawn ||
+      isPresentingDice
     ) {
       return;
     }
@@ -279,160 +433,73 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         const actions = getLegalActions(match);
         if (actions.length > 0) {
           const chosen = chooseAIAction(match, actions, activePl.type as any);
-          animateAndExecuteAction(chosen, activePl.id);
+          submitPawnAction(chosen, activePl.id);
         }
       }
     }, 520);
 
     return () => clearTimeout(timer);
-  }, [match, isAnimating]);
+  }, [match, isMovingPawn, isPresentingDice, pawnSpeed]);
 
-  const animateAndExecuteAction = async (action: LegalAction, playerId: string) => {
-    if (animLockRef.current) return;
-    animLockRef.current = true;
-    setIsAnimating(true);
-
-    const owner = match.players.find((p) =>
-      p.pawns.some((pw) => pw.id === action.pawnId)
-    );
-    const pawn = owner?.pawns.find((pw) => pw.id === action.pawnId);
-
-    const pathCoords: [number, number][] = [];
-
-    if (owner && pawn) {
-      if (action.type === 'MOVE_PAWN') {
-        for (let p = action.fromProgress + 1; p <= action.toProgress; p++) {
-          pathCoords.push(getPawnPathCoordinate(owner.color, p));
-        }
-      } else if (action.type === 'EXIT_BASE') {
-        const startIdx = COLOR_START_OFFSETS[owner.color];
-        pathCoords.push(MAIN_TRACK_COORDS[startIdx]);
-      } else {
-        pathCoords.push(BASE_SLOT_COORDS[owner.color][owner.pawns.indexOf(pawn)]);
+  const submitPawnAction = (action: LegalAction, playerId: string) => {
+    if (match.playMode === 'LAN') {
+      const now = Date.now();
+      if (now - lastLanActionIntentAt.current < 500) return;
+      lastLanActionIntentAt.current = now;
+      if (hostServer && localPlayerId === 'player_host') {
+        hostServer.handleClientMessage({
+          type: 'ACTION_INTENT',
+          roomCode: hostServer.getLobby().roomCode,
+          playerId: 'player_host',
+          action,
+        });
+      } else if (peerClient) {
+        peerClient.sendActionIntent(action);
       }
-    }
-
-    try {
-      if (owner && pawn && pathCoords.length > 0) {
-        for (let step = 0; step < pathCoords.length; step++) {
-          const [row, col] = pathCoords[step];
-          setAnimatingPawn({
-            pawnId: pawn.id,
-            color: owner.color,
-            row,
-            col,
-            hopY: hopAnim,
-          });
-
-          if (action.type === 'EXIT_BASE') {
-            feedback.playSfx('peg_yard_launch');
-          } else {
-            feedback.playSfx('peg_hop_step', { stepIndex: step });
-          }
-          feedback.triggerHaptic('light');
-
-          hopAnim.setValue(0);
-          await new Promise<void>((resolve) => {
-            Animated.sequence([
-              Animated.timing(hopAnim, {
-                toValue: -14,
-                duration: 65,
-                easing: Easing.out(Easing.quad),
-                useNativeDriver: true,
-              }),
-              Animated.timing(hopAnim, {
-                toValue: 0,
-                duration: 65,
-                easing: Easing.in(Easing.quad),
-                useNativeDriver: true,
-              }),
-            ]).start(() => resolve());
-          });
-        }
-
-        const destCoord = pathCoords[pathCoords.length - 1];
-        if (destCoord) {
-          setImpactCoord(destCoord);
-        }
-      }
-
-      setAnimatingPawn(null);
-
-      if (match.playMode === 'LAN') {
-        if (hostServer && localPlayerId === 'player_host') {
-          hostServer.handleClientMessage({
-            type: 'ACTION_INTENT',
-            roomCode: hostServer.getLobby().roomCode,
-            playerId: 'player_host',
-            action,
-          });
-        } else if (peerClient) {
-          peerClient.sendActionIntent(action);
-        }
-      } else {
-        const res = executeAction(match, playerId, action);
-        setMatch(res.match);
-        triggerGameEventsFeedback(res.events, res.match);
-      }
-    } finally {
-      setAnimatingPawn(null);
-      animLockRef.current = false;
-      setIsAnimating(false);
+    } else {
+      const result = executeAction(match, playerId, action);
+      setMatch(result.match);
+      triggerGameEventsFeedback(result.events, result.match);
     }
   };
 
   const handleRollDice = () => {
-    if (!canRoll || animLockRef.current) return;
-    animLockRef.current = true;
-    setIsAnimating(true);
-    setIsRollingAnim(true);
+    if (!canRoll || diceTimer.current !== null) return;
     setStatusMessage(null);
 
-    setTimeout(() => {
-      try {
-        if (match.playMode === 'LAN') {
-          if (hostServer && localPlayerId === 'player_host') {
-            hostServer.handleClientMessage({
-              type: 'ROLL_INTENT',
-              roomCode: hostServer.getLobby().roomCode,
-              playerId: 'player_host',
-            });
-          } else if (peerClient) {
-            peerClient.sendRollIntent();
-          }
-        } else {
-          const res = rollDice(match, currentPlayer.id);
-          setMatch(res.match);
-          if (
-            res.legalActions.length === 0 &&
-            !res.events.some(
-              (e) => e.type === 'DICE_ROLLED' && e.cancelledByThirdSix
-            )
-          ) {
-            setStatusMessage(t.noLegalMove);
-          } else {
-            triggerGameEventsFeedback(res.events, res.match);
-          }
-        }
-      } finally {
-        animLockRef.current = false;
-        setIsRollingAnim(false);
-        setIsAnimating(false);
+    if (match.playMode === 'LAN') {
+      const now = Date.now();
+      if (now - lastLanRollIntentAt.current < 500) return;
+      lastLanRollIntentAt.current = now;
+      if (hostServer && localPlayerId === 'player_host') {
+        hostServer.handleClientMessage({
+          type: 'ROLL_INTENT',
+          roomCode: hostServer.getLobby().roomCode,
+          playerId: 'player_host',
+        });
+      } else if (peerClient) {
+        peerClient.sendRollIntent();
       }
-    }, 360);
+      return;
+    }
+
+    const res = rollDice(match, currentPlayer.id);
+    setMatch(res.match);
+    triggerGameEventsFeedback(res.events, res.match);
   };
 
   const handleSelectAction = (action: LegalAction) => {
     if (
       match.status !== 'SELECT_PAWN' ||
-      isAnimating ||
-      animLockRef.current ||
+      isMovingPawn ||
+      diceTimer.current !== null ||
+      isUpdatingLan ||
       !isLocalTurn
     ) {
       return;
     }
     setDisambiguationActions(null);
-    animateAndExecuteAction(action, currentPlayer.id);
+    submitPawnAction(action, currentPlayer.id);
   };
 
   const handleForfeit = () => {
@@ -458,45 +525,63 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   };
 
   const boardSize = isTabletLandscape
-    ? Math.max(236, Math.min(height - 110, width - 328, width * 0.55))
-    : Math.max(236, Math.min(width - 24, height - 330));
+    ? Math.max(236, Math.min(height - 76, width - 320))
+    : Math.max(236, Math.min(width - 24, height - 280));
+  const menuTheme = CONTROL_THEMES[appearance.controls];
 
-  const topPlayers = match.players.slice(0, match.players.length === 2 ? 1 : 2);
-  const bottomPlayers = match.players.slice(topPlayers.length);
+  const [red, green, yellow, blue] = PLAYER_COLORS.map((color) =>
+    match.players.find((player) => player.color === color)
+  );
+  const isTwoPlayer = match.players.length === 2;
+  const topPlayers = [red, green];
+  const bottomPlayers = [blue, yellow];
+  const leftPlayers = [red, blue];
+  const rightPlayers = [green, yellow];
   const localActions = isLocalTurn ? legalActions : [];
+  const portraitRailHeight = Math.max(portraitRailHeights.top, portraitRailHeights.bottom);
 
-  const renderSeat = (player: Match['players'][number], align: 'left' | 'right') => {
-    const isActive = currentPlayer?.id === player.id;
+  const measurePortraitRail = (rail: 'top' | 'bottom', event: LayoutChangeEvent) => {
+    const height = Math.ceil(event.nativeEvent.layout.height);
+    setPortraitRailHeights((heights) =>
+      heights[rail] === height ? heights : { ...heights, [rail]: height }
+    );
+  };
+
+  const renderSeat = (player: Match['players'][number]) => {
+    const isActive = (dicePresentation?.roll.playerId ?? currentPlayer?.id) === player.id;
     return (
       <PlayerSeat
         key={player.id}
         player={player}
         isActive={isActive}
         match={match}
-        isRolling={isActive && isRollingAnim}
+        isRolling={isActive && dicePresentation?.isRolling === true}
+        diceValue={dicePresentation?.roll.value ?? match.diceValue}
+        previousDiceValue={lastDiceByPlayer[player.id]}
         canRoll={isActive && canRoll}
         onRoll={handleRollDice}
-        remainingSeconds={isActive ? remainingSeconds : null}
+        remainingSeconds={currentPlayer?.id === player.id ? remainingSeconds : null}
         legalActions={localActions}
         onSelectAction={handleSelectAction}
-        animatingPawnId={animatingPawn?.pawnId}
+        flightSlot={pawnFlight && (pawnFlight.kind === 'release' || pawnFlight.baseDestination === null)
+          ? {
+              pawnId: pawnFlight.pawnId,
+              slotRef: prisonSlotRef,
+              departingCampId: pawnFlight.kind === 'release' ? pawnFlight.fromCampId : undefined,
+            }
+          : undefined}
         t={t}
-        showEmoji={player.type === 'HUMAN'}
-        align={align}
       />
     );
   };
 
-  const seatRows = [
-    <View key="top" style={styles.seatRow}>
-      {topPlayers.map((player, index) => renderSeat(player, index === 0 ? 'left' : 'right'))}
-    </View>,
-    <View key="bottom" style={[styles.seatRow, match.players.length === 2 && styles.seatRowEnd]}>
-      {bottomPlayers.map((player, index) =>
-        renderSeat(player, match.players.length === 2 || index === 1 ? 'right' : 'left')
+  const renderSeatRow = (players: Array<Match['players'][number] | undefined>) => (
+    <View style={styles.seatRow}>
+      {players.map((player, index) =>
+        player ? renderSeat(player) : <View key={index} style={styles.emptySeat} />
       )}
-    </View>,
-  ];
+    </View>
+  );
 
   const formatActionLabel = (act: LegalAction) => {
     if (act.type === 'EXIT_BASE') {
@@ -523,7 +608,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         onSelectMultipleActions={setDisambiguationActions}
         captureShakeTrigger={captureShakeTrigger}
         impactCoord={impactCoord}
-        animatingPawn={animatingPawn}
+        animatingPawn={boardMove}
+        hiddenPawnId={pawnFlight?.pawnId}
+        surfaceRef={boardSurfaceRef}
       />
     </Animated.View>
   );
@@ -537,29 +624,30 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   );
 
   return (
-    <TabletopBackdrop>
-      <View style={styles.screen}>
-        <LudoHeader
-          playerName={currentPlayer?.name || 'Player 340'}
-          showBack={true}
-          showSettings={true}
-          onBack={onExitToHome}
-          onSettings={() => {
-            feedback.playSfx('ui_card_toggle');
-            setShowGameMenu(true);
-          }}
-        />
-
+    <TabletopBackdrop board={appearance.board}>
+      <View ref={screenRef} collapsable={false} style={styles.screen}>
         {isTabletLandscape ? (
           <View style={styles.landscapeRoot}>
+            <ScrollView
+              style={styles.landscapeSidebar}
+              contentContainerStyle={styles.landscapeSeats}
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={!pawnFlight}
+            >
+              {leftPlayers.map((player, index) => player ? (
+                <View key={player.id} style={styles.seatRow}>{renderSeat(player)}</View>
+              ) : isTwoPlayer && <View key={index} style={styles.emptySeat} />)}
+            </ScrollView>
             {board}
             <ScrollView
               style={styles.landscapeSidebar}
               contentContainerStyle={styles.landscapeSeats}
               showsVerticalScrollIndicator={false}
-              contentInsetAdjustmentBehavior="automatic"
+              scrollEnabled={!pawnFlight}
             >
-              {seatRows}
+              {rightPlayers.map((player, index) => player ? (
+                <View key={player.id} style={styles.seatRow}>{renderSeat(player)}</View>
+              ) : isTwoPlayer && <View key={index} style={styles.emptySeat} />)}
               {statusBanner}
             </ScrollView>
           </View>
@@ -567,13 +655,59 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           <ScrollView
             contentContainerStyle={styles.portraitRoot}
             showsVerticalScrollIndicator={false}
+            scrollEnabled={!pawnFlight}
             contentInsetAdjustmentBehavior="automatic"
           >
-            {seatRows[0]}
-            {board}
-            {seatRows[1]}
-            {statusBanner}
+            <View style={[styles.boardColumn, { width: boardSize }]}>
+              <View style={[styles.portraitRail, styles.topRail, { minHeight: portraitRailHeight }]}>
+                <View onLayout={(event) => measurePortraitRail('top', event)}>
+                  {renderSeatRow(topPlayers)}
+                </View>
+              </View>
+              {board}
+              <View style={[styles.portraitRail, { minHeight: portraitRailHeight }]}>
+                <View style={styles.lowerRailContent} onLayout={(event) => measurePortraitRail('bottom', event)}>
+                  {renderSeatRow(bottomPlayers)}
+                  {statusBanner}
+                </View>
+              </View>
+            </View>
           </ScrollView>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.settingsLabel}
+          onPress={() => {
+            feedback.playSfx('ui_card_toggle');
+            setShowGameMenu(true);
+          }}
+          style={({ pressed }) => [
+            styles.menuButton,
+            {
+              backgroundColor: menuTheme.panel,
+              borderColor: menuTheme.edge,
+              borderRadius: menuTheme.radius,
+            },
+            pressed && styles.menuButtonPressed,
+          ]}
+        >
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            {[5, 12, 19].map((x) => <Circle key={x} cx={x} cy={12} r={1.8} fill="#FFFFFF" />)}
+          </Svg>
+        </Pressable>
+
+        {pawnFlight && (
+          <PawnFlightAnimation
+            key={pawnFlight.pawnId}
+            flight={pawnFlight}
+            boardRef={boardSurfaceRef}
+            prisonSlotRef={prisonSlotRef}
+            screenRef={screenRef}
+            waitingForLanding={boardMove !== null}
+            onImpact={showCaptureImpact}
+            onComplete={completeFlight}
+          />
         )}
 
         {/* Multi-Pawn Disambiguation Modal */}
@@ -616,48 +750,56 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           onRequestClose={() => setShowGameMenu(false)}
         >
           <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Game Menu</Text>
+            <View style={[styles.modalCard, styles.scrollableMenu]}>
+              <Text style={[styles.modalTitle, styles.menuTitle]}>Game Menu</Text>
+              <ScrollView
+                style={styles.menuScroll}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.menuContent}
+              >
+                <View style={styles.rulesetBadge}>
+                  <Text style={styles.rulesetBadgeText}>
+                    {match.rules.rulesetId === 'CUSTOM_PRISON'
+                      ? 'PRISON & BARRIÈRES'
+                      : 'STANDARD'}
+                  </Text>
+                </View>
 
-              <View style={styles.rulesetBadge}>
-                <Text style={styles.rulesetBadgeText}>
-                  {match.rules.rulesetId === 'CUSTOM_PRISON'
-                    ? 'PRISON & BARRIÈRES'
-                    : 'STANDARD'}
-                </Text>
+                <PawnSettings t={t} />
+
+                <TactileButton
+                  label={t.forfeitBtn}
+                  variant="crimson"
+                  onPress={() => {
+                    setShowGameMenu(false);
+                    handleForfeit();
+                  }}
+                />
+
+                <TactileButton
+                  label={t.returnHome}
+                  variant="walnut"
+                  onPress={() => {
+                    setShowGameMenu(false);
+                    onExitToHome();
+                  }}
+                />
+              </ScrollView>
+              <View style={styles.menuFooter}>
+                <TactileButton
+                  label="Resume"
+                  variant="brass"
+                  compact
+                  onPress={() => setShowGameMenu(false)}
+                />
               </View>
-
-              <TactileButton
-                label={t.forfeitBtn}
-                variant="crimson"
-                onPress={() => {
-                  setShowGameMenu(false);
-                  handleForfeit();
-                }}
-              />
-
-              <TactileButton
-                label={t.returnHome}
-                variant="walnut"
-                onPress={() => {
-                  setShowGameMenu(false);
-                  onExitToHome();
-                }}
-              />
-
-              <TactileButton
-                label="Resume"
-                variant="brass"
-                compact
-                onPress={() => setShowGameMenu(false)}
-              />
             </View>
           </View>
         </Modal>
 
         {/* Victory Modal */}
         <Modal
-          visible={match.status === 'GAME_OVER'}
+          visible={match.status === 'GAME_OVER' && !isMovingPawn}
           transparent
           animationType="fade"
         >
@@ -700,23 +842,52 @@ const styles = StyleSheet.create({
   },
   portraitRoot: {
     flexGrow: 1,
+    alignItems: 'center',
     paddingHorizontal: 12,
-    paddingBottom: 10,
-    justifyContent: 'space-between',
-    gap: 6,
+    paddingVertical: 54,
+  },
+  menuButton: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
+    width: 44,
+    height: 44,
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+  },
+  menuButtonPressed: { opacity: 0.78 },
+  boardColumn: {
+    flexGrow: 1,
+    gap: 8,
+  },
+  portraitRail: {
+    flexBasis: 0,
+    flexGrow: 1,
+  },
+  topRail: {
+    justifyContent: 'flex-end',
+  },
+  lowerRailContent: {
+    gap: 8,
   },
   landscapeRoot: {
     flex: 1,
     flexDirection: 'row',
-    padding: 14,
-    gap: 16,
+    padding: 12,
+    paddingTop: 56,
+    gap: 8,
     alignItems: 'center',
   },
   landscapeSidebar: {
     flex: 1,
+    minWidth: 0,
     alignSelf: 'stretch',
   },
   landscapeSeats: {
+    flexGrow: 1,
+    justifyContent: 'center',
     gap: 8,
   },
   rulesetBadge: {
@@ -736,15 +907,12 @@ const styles = StyleSheet.create({
   },
   seatRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 4,
+    gap: 8,
   },
-  seatRowEnd: {
-    justifyContent: 'flex-end',
-  },
+  emptySeat: { flex: 1 },
   floatingStatusBanner: {
     alignSelf: 'center',
+    maxWidth: '100%',
     backgroundColor: 'rgba(18, 37, 87, 0.88)',
     borderRadius: 14,
     borderWidth: 1,
@@ -789,6 +957,20 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     textAlign: 'center',
     marginBottom: 4,
+  },
+  scrollableMenu: {
+    flexGrow: 0,
+    maxHeight: '100%',
+    padding: 0,
+    gap: 0,
+  },
+  menuTitle: { marginTop: 16 },
+  menuScroll: { flexGrow: 0, flexShrink: 1 },
+  menuFooter: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14 },
+  menuContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 12,
   },
   modalActionBtn: {
     backgroundColor: '#FFFFFF',

@@ -42,7 +42,11 @@ export function createMatch(params: CreateMatchParams): Match {
       : params.playMode === 'LAN'
         ? 30
         : null;
-  const rules = getRulesetConfig(params.rulesetId, defaultTimeout);
+  const rules = getRulesetConfig(
+    params.rulesetId,
+    defaultTimeout,
+    params.thirdSixPenaltyEnabled
+  );
 
   const players: Player[] = params.players.map((setup, idx) => {
     const playerId = setup.id || `player_${idx + 1}_${setup.color.toLowerCase()}`;

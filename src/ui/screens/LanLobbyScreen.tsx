@@ -17,6 +17,7 @@ import { PeerClient } from '../../lan/peerClient';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
+import { ThirdSixSetting } from '../components/ThirdSixSetting';
 import { feedback } from '../feedback/feedback';
 import { PLAYER_PALETTES, THEME } from '../theme/tokens';
 
@@ -40,6 +41,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
   const [playerName, setPlayerName] = useState('Joueur LAN');
   const [rulesetId, setRulesetId] = useState<RulesetId>('CUSTOM_PRISON');
   const [winMode] = useState<WinMode>('CLASSIC');
+  const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
   const [turnTimeoutSeconds, setTurnTimeoutSeconds] = useState<number>(30);
 
   const [hostServer, setHostServer] = useState<HostServer | null>(null);
@@ -86,6 +88,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
       rulesetId,
       winMode,
       turnTimeoutSeconds,
+      thirdSixPenaltyEnabled,
     });
     setHostServer(server);
     setActiveLobby({ ...server.getLobby() });
@@ -255,6 +258,8 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                     })}
                   </View>
 
+                  <ThirdSixSetting t={t} enabled={thirdSixPenaltyEnabled} onChange={setThirdSixPenaltyEnabled} />
+
                   <TactileButton
                     label={t.createLobby}
                     variant="brass"
@@ -279,6 +284,15 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                         </Text>
                       </View>
                     </View>
+
+                    <ThirdSixSetting
+                      t={t}
+                      enabled={activeLobby.thirdSixPenaltyEnabled}
+                      onChange={(enabled) => {
+                        setThirdSixPenaltyEnabled(enabled);
+                        hostServer.updateLobbySettings({ thirdSixPenaltyEnabled: enabled });
+                      }}
+                    />
 
                     <Text style={styles.label}>
                       {t.connectedPlayers} ({activeLobby.players.length}/4)

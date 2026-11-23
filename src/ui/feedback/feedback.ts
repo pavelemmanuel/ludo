@@ -19,7 +19,6 @@ export type SfxCueId =
   | 'dice_six_bonus'
   | 'peg_hop_step'
   | 'peg_land_final'
-  | 'peg_yard_launch'
   | 'peg_safe_tile'
   | 'peg_home_finish'
   | 'capture_impact'
@@ -214,9 +213,6 @@ class SoundAndHapticService {
         break;
       case 'peg_land_final':
         this.playTone(ctx, 340 * pitch, 0.09, 'triangle', 0.16, 220);
-        break;
-      case 'peg_yard_launch':
-        this.playTone(ctx, 310, 0.14, 'sine', 0.14, 520);
         break;
       case 'peg_safe_tile':
         this.playTone(ctx, 660, 0.2, 'sine', 0.1, 660);

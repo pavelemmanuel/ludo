@@ -2,6 +2,13 @@ import { PlayerColor, RulesetConfig, RulesetId } from './types';
 
 export const PLAYER_COLORS: PlayerColor[] = ['RED', 'GREEN', 'YELLOW', 'BLUE'];
 
+export const OPPOSITE_PLAYER_COLOR: Record<PlayerColor, PlayerColor> = {
+  RED: 'YELLOW',
+  GREEN: 'BLUE',
+  YELLOW: 'RED',
+  BLUE: 'GREEN',
+};
+
 export const COLOR_START_OFFSETS: Record<PlayerColor, number> = {
   RED: 0,
   GREEN: 13,
@@ -33,6 +40,7 @@ export const STANDARD_RULESET: RulesetConfig = {
   extraRollOnSix: true,
   extraRollOnCapture: true,
   extraRollOnFinish: true,
+  thirdSixPenaltyEnabled: false,
   maxConsecutiveSixes: 3,
   exactFinishRequired: true,
   turnTimeoutSeconds: null,
@@ -50,6 +58,7 @@ export const CUSTOM_PRISON_RULESET: RulesetConfig = {
   extraRollOnSix: true,
   extraRollOnCapture: true,
   extraRollOnFinish: true,
+  thirdSixPenaltyEnabled: false,
   maxConsecutiveSixes: 3,
   exactFinishRequired: true,
   turnTimeoutSeconds: null,
@@ -57,12 +66,14 @@ export const CUSTOM_PRISON_RULESET: RulesetConfig = {
 
 export function getRulesetConfig(
   rulesetId: RulesetId,
-  turnTimeoutSeconds?: number | null
+  turnTimeoutSeconds?: number | null,
+  thirdSixPenaltyEnabled?: boolean
 ): RulesetConfig {
   const base =
     rulesetId === 'CUSTOM_PRISON' ? CUSTOM_PRISON_RULESET : STANDARD_RULESET;
   return {
     ...base,
+    thirdSixPenaltyEnabled: thirdSixPenaltyEnabled ?? base.thirdSixPenaltyEnabled,
     turnTimeoutSeconds:
       turnTimeoutSeconds !== undefined ? turnTimeoutSeconds : base.turnTimeoutSeconds,
   };

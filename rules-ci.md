@@ -108,7 +108,7 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 **R-24 — Relance après 6.** Un résultat égal à 6 donne un lancer supplémentaire, y compris lorsque ce 6 est utilisé pour sortir ou libérer un pion. La relance est accordée même lorsqu'aucune action n'est possible avec le 6, sauf pénalité du troisième 6.
 
-**R-25 — Trois 6 consécutifs.** Si le joueur obtient **trois 6 consécutifs**, le **troisième 6 est annulé**, aucune action n'est jouée avec ce lancer et le tour passe au joueur suivant. Les actions des deux premiers 6 sont conservées.
+**R-25 — Trois 6 consécutifs.** La pénalité est désactivée par défaut. Si elle est activée avant le match et que le joueur obtient **trois 6 consécutifs**, le **troisième 6 est annulé**, aucune action n'est jouée avec ce lancer et le tour passe au joueur suivant. Les actions des deux premiers 6 sont conservées.
 
 **R-26 — Compteur.** Le compteur des 6 consécutifs augmente seulement quand le résultat du dé est 6. Un autre résultat le remet à zéro ; il est aussi remis à zéro à la fin du tour. Une relance gagnée par capture ne vaut pas un 6 en elle-même.
 
@@ -153,7 +153,7 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 | Un joueur n'a plus de pion actif, mais possède des prisonniers | Il tente d'obtenir 6 pour libérer un pion |
 | Un joueur possède des prisonniers dans plusieurs camps | Un 6 permet d'en choisir un dans n'importe quel camp |
 | Un 6 provoque une capture lors d'une sortie | Une seule relance au total |
-| Trois 6 consécutifs | Troisième annulé ; tour terminé |
+| Trois 6 consécutifs | Si la pénalité est activée, troisième annulé et tour terminé |
 | Dé supérieur à la distance d'arrivée d'un pion | Ce pion ne peut pas jouer ce dé |
 | Quatrième pion atteint le centre | Victoire immédiate, pas de relance |
 
@@ -224,6 +224,7 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
   "extraRollOnSix": true,
   "extraRollOnCapture": true,
   "extraRollOnFinish": true,
+  "thirdSixPenaltyEnabled": false,
   "maxConsecutiveSixes": 3,
   "thirdSixPenalty": "CANCEL_THIRD_ONLY",
   "exactFinishRequired": true,

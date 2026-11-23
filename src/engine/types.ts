@@ -29,6 +29,7 @@ export interface RulesetConfig {
   extraRollOnSix: boolean;
   extraRollOnCapture: boolean;
   extraRollOnFinish: boolean;
+  thirdSixPenaltyEnabled: boolean;
   maxConsecutiveSixes: number;
   exactFinishRequired: boolean;
   turnTimeoutSeconds: number | null;
@@ -170,6 +171,7 @@ export interface CreateMatchParams {
   rulesetId: RulesetId;
   winMode?: WinMode;
   turnTimeoutSeconds?: number | null;
+  thirdSixPenaltyEnabled?: boolean;
   players: PlayerSetup[];
   startingPlayerIndex?: number;
 }
@@ -190,6 +192,7 @@ export interface LANLobby {
   rulesetId: RulesetId;
   winMode: WinMode;
   turnTimeoutSeconds: number;
+  thirdSixPenaltyEnabled: boolean;
   players: LobbyPlayer[];
   started: boolean;
 }

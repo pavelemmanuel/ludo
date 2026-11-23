@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useId, useRef } from 'react';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -10,7 +10,10 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { PlayerColor } from '../../engine/types';
+import type { PawnStyle } from '../theme/appearance';
 import { feedback } from '../feedback/feedback';
+import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
+import { PAWN_SPRITES } from '../theme/tabletopAssets';
 import { PLAYER_PALETTES } from '../theme/tokens';
 
 interface PawnTokenProps {
@@ -21,6 +24,7 @@ interface PawnTokenProps {
   isBlockade?: boolean;
   dimmed?: boolean;
   label?: string;
+  showBeacon?: boolean;
   onPress?: () => void;
 }
 
@@ -31,10 +35,13 @@ export const PawnToken: React.FC<PawnTokenProps> = ({
   isSelectable = false,
   isBlockade = false,
   dimmed = false,
+  label,
+  showBeacon = true,
   onPress,
 }) => {
   const palette = PLAYER_PALETTES[color];
   const tokenSize = Math.max(18, size);
+  const { appearance: { pawn: pawnStyle } } = usePawnPreferences();
   const svgW = tokenSize;
   const svgH = Math.round(tokenSize * 1.25);
 
@@ -77,16 +84,13 @@ export const PawnToken: React.FC<PawnTokenProps> = ({
     outputRange: [0, -3.5],
   });
 
-  const gradId = `pawnGrad_${color}`;
-  const headGradId = `pawnHeadGrad_${color}`;
-  const baseGradId = `pawnBaseGrad_${color}`;
-
   return (
     <Pressable
+      accessibilityLabel={label}
+      accessibilityRole={label ? 'button' : undefined}
       disabled={!isSelectable && !onPress}
       onPress={() => {
         if (!isSelectable && !onPress) return;
-        feedback.playSfx('ui_wood_tap');
         feedback.triggerHaptic('selection');
         Animated.sequence([
           Animated.timing(pressScale, {
@@ -137,38 +141,116 @@ export const PawnToken: React.FC<PawnTokenProps> = ({
         }}
       >
         {/* Downward indicator arrow when selectable */}
-        {isSelectable && (
+        {isSelectable && showBeacon && (
           <View style={styles.beaconWrap}>
             <View style={[styles.beaconPill, { backgroundColor: '#FFD700', borderColor: '#FFFFFF' }]}>
               <Text style={styles.beaconArrowText}>▼</Text>
             </View>
           </View>
         )}
-        <Svg width={svgW} height={svgH} viewBox="0 0 100 125">
-          <Defs>
-            {/* Linear gradient for pawn body */}
-            <SvgLinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0%" stopColor={palette.light} />
-              <Stop offset="45%" stopColor={palette.primary} />
-              <Stop offset="100%" stopColor={palette.dark} />
-            </SvgLinearGradient>
+        <PawnArtwork color={color} size={tokenSize} style={pawnStyle} />
+      </Animated.View>
 
-            {/* Radial gradient for glossy 3D head sphere */}
-            <RadialGradient id={headGradId} cx="35%" cy="30%" r="65%">
-              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-              <Stop offset="25%" stopColor={palette.light} />
-              <Stop offset="70%" stopColor={palette.primary} />
-              <Stop offset="100%" stopColor={palette.dark} />
-            </RadialGradient>
+      {/* Multiple Pawns Badge Counter */}
+      {count > 1 && (
+        <View
+          style={[
+            styles.countBadge,
+            { backgroundColor: '#FFFFFF', borderColor: palette.primary },
+          ]}
+        >
+          <Text style={[styles.countBadgeText, { color: palette.dark }]}>
+            {count}
+          </Text>
+        </View>
+      )}
 
-            {/* Base gradient */}
-            <SvgLinearGradient id={baseGradId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={palette.light} />
-              <Stop offset="50%" stopColor={palette.primary} />
-              <Stop offset="100%" stopColor={palette.dark} />
-            </SvgLinearGradient>
-          </Defs>
+      {/* Blockade Shield Badge */}
+      {isBlockade && (
+        <View style={styles.blockadeBadge}>
+          <Text style={styles.blockadeSymbol}>🛡</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+};
 
+export function PawnArtwork({ color, size, style }: {
+  color: PlayerColor;
+  size: number;
+  style: PawnStyle;
+}) {
+  const palette = PLAYER_PALETTES[color];
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const gradId = `pawn-body-${id}`;
+  const headGradId = `pawn-head-${id}`;
+  const baseGradId = `pawn-base-${id}`;
+  const height = Math.round(size * 1.25);
+  const sprite = PAWN_SPRITES[style]?.[color];
+
+  if (sprite) {
+    return <Image accessible={false} source={sprite} resizeMode="contain" fadeDuration={0} style={{ width: size, height }} />;
+  }
+
+  return (
+    <Svg accessible={false} width={size} height={height} viewBox="0 0 100 125">
+      <Defs>
+        {/* Linear gradient for pawn body */}
+        <SvgLinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor={palette.light} />
+          <Stop offset="45%" stopColor={palette.primary} />
+          <Stop offset="100%" stopColor={palette.dark} />
+        </SvgLinearGradient>
+
+        {/* Radial gradient for glossy 3D head sphere */}
+        <RadialGradient id={headGradId} cx="35%" cy="30%" r="65%">
+          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          <Stop offset="25%" stopColor={palette.light} />
+          <Stop offset="70%" stopColor={palette.primary} />
+          <Stop offset="100%" stopColor={palette.dark} />
+        </RadialGradient>
+
+        {/* Base gradient */}
+        <SvgLinearGradient id={baseGradId} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0%" stopColor={palette.light} />
+          <Stop offset="50%" stopColor={palette.primary} />
+          <Stop offset="100%" stopColor={palette.dark} />
+        </SvgLinearGradient>
+      </Defs>
+
+      {style === 'sculpted' && (
+        <>
+          <Ellipse cx={50} cy={117} rx={43} ry={6} fill="#000000" opacity={0.3} />
+
+          <Path
+            d="M 9 103 C 9 94 91 94 91 103 L 91 112 C 91 119 9 119 9 112 Z"
+            fill={palette.dark}
+          />
+          <Ellipse cx={50} cy={103} rx={41} ry={11} fill={`url(#${baseGradId})`} />
+          <Path
+            d="M 18 106 C 30 112 70 113 83 106"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth={2}
+            opacity={0.23}
+          />
+
+          <Path
+            d="M 41 42 C 41 57 43 61 36 73 C 30 82 24 89 23 97 C 23 106 77 106 77 97 C 76 89 70 82 64 73 C 57 61 59 57 59 42 Z"
+            fill={`url(#${gradId})`}
+          />
+          <Path
+            d="M 43 57 C 43 74 34 81 29 94 C 38 90 48 68 46 58 Z"
+            fill="#FFFFFF"
+            opacity={0.23}
+          />
+          <Circle cx={50} cy={29} r={21} fill={`url(#${headGradId})`} />
+          <Ellipse cx={43} cy={21} rx={5} ry={3.5} fill="#FFFFFF" opacity={0.5} />
+        </>
+      )}
+
+      {style === 'original' && (
+        <>
           {/* Bottom Drop Shadow */}
           <Ellipse cx={50} cy={118} rx={36} ry={6} fill="rgba(0, 0, 0, 0.35)" />
 
@@ -198,32 +280,11 @@ export const PawnToken: React.FC<PawnTokenProps> = ({
 
           {/* Extra Specular Shine Spot on Head */}
           <Ellipse cx={42} cy={22} rx={6} ry={4} fill="#FFFFFF" opacity={0.65} />
-        </Svg>
-      </Animated.View>
-
-      {/* Multiple Pawns Badge Counter */}
-      {count > 1 && (
-        <View
-          style={[
-            styles.countBadge,
-            { backgroundColor: '#FFFFFF', borderColor: palette.primary },
-          ]}
-        >
-          <Text style={[styles.countBadgeText, { color: palette.dark }]}>
-            {count}
-          </Text>
-        </View>
+        </>
       )}
-
-      {/* Blockade Shield Badge */}
-      {isBlockade && (
-        <View style={styles.blockadeBadge}>
-          <Text style={styles.blockadeSymbol}>🛡</Text>
-        </View>
-      )}
-    </Pressable>
+    </Svg>
   );
-};
+}
 
 const styles = StyleSheet.create({
   tokenContainer: {

@@ -19,6 +19,7 @@ import { HomeScreen } from './src/ui/screens/HomeScreen';
 import { LanLobbyScreen } from './src/ui/screens/LanLobbyScreen';
 import { MatchSetupScreen } from './src/ui/screens/MatchSetupScreen';
 import { RulesScreen } from './src/ui/screens/RulesScreen';
+import { PawnPreferencesProvider } from './src/ui/theme/PawnPreferencesProvider';
 import { THEME } from './src/ui/theme/tokens';
 
 type ScreenRoute =
@@ -30,7 +31,16 @@ type ScreenRoute =
   | 'SANDBOX';
 
 export default function App() {
+  return (
+    <PawnPreferencesProvider>
+      <LudoApp />
+    </PawnPreferencesProvider>
+  );
+}
+
+function LudoApp() {
   const [route, setRoute] = useState<ScreenRoute>('HOME');
+  const [vsComputer, setVsComputer] = useState(false);
   const [language, setLanguage] = useState<Language>('fr');
   const [savedMatch, setSavedMatch] = useState<Match | null>(null);
   const [activeMatch, setActiveMatch] = useState<Match | null>(null);
@@ -85,7 +95,10 @@ export default function App() {
                 setRoute('GAME');
               }
             }}
-            onSelectSingleDevice={() => setRoute('SETUP_SINGLE')}
+            onSelectSingleDevice={(computer) => {
+              setVsComputer(computer);
+              setRoute('SETUP_SINGLE');
+            }}
             onSelectLanMode={() => setRoute('LAN_LOBBY')}
             onSelectRulesGuide={() => setRoute('RULES')}
             onOpenSandbox={() => setRoute('SANDBOX')}
@@ -95,6 +108,7 @@ export default function App() {
         {route === 'SETUP_SINGLE' && (
           <MatchSetupScreen
             t={t}
+            vsComputer={vsComputer}
             onBack={() => setRoute('HOME')}
             onStartMatch={handleStartSingleDeviceMatch}
           />

@@ -191,7 +191,7 @@ export const DiceControl: React.FC<DiceControlProps> = ({
 
   return (
     <View style={[styles.controlContainer, compact && styles.controlContainerCompact]}>
-      {/* Left: 3D Blue Dice + Reaction Emoji */}
+      {/* Left: 3D Blue Dice */}
       <View style={styles.diceGroup}>
         {/* Die Well */}
         <View style={styles.dieSocket}>
@@ -317,16 +317,6 @@ export const DiceControl: React.FC<DiceControlProps> = ({
           </Pressable>
         </View>
 
-        {/* Reaction Emoji Button (Smiley face) */}
-        <Pressable
-          onPress={() => {
-            feedback.playSfx('ui_wood_tap');
-            feedback.triggerHaptic('selection');
-          }}
-          style={styles.emojiBtn}
-        >
-          <Text style={styles.emojiText}>😊</Text>
-        </Pressable>
       </View>
 
       {/* Center: Status Message & Streak */}
@@ -433,24 +423,6 @@ const styles = StyleSheet.create({
   dieFrontFace: {
     borderRadius: 14,
     overflow: 'hidden',
-  },
-  emojiBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FFD54F',
-    borderWidth: 1.5,
-    borderColor: '#FFA000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  emojiText: {
-    fontSize: 20,
   },
   centerStatusCol: {
     flex: 1,

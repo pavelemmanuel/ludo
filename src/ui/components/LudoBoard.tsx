@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, {
-  Circle,
-  Path,
   Polygon,
   Rect,
 } from 'react-native-svg';
@@ -20,8 +18,19 @@ import {
   STAR_SQUARE_INDICES,
 } from '../../engine/rulesets';
 import { LegalAction, Match, Pawn, PlayerColor } from '../../engine/types';
-import { PLAYER_PALETTES, THEME } from '../theme/tokens';
+import { BOARD_THEMES } from '../theme/appearance';
+import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
+import { COAST_ISLAND, COAST_SLATE, COURT_INLAY, getBoardPawnMetrics } from '../theme/tabletopAssets';
+import { PLAYER_PALETTES } from '../theme/tokens';
 import { PawnToken } from './PawnToken';
+import { getPawnHopKeyframes } from './pawnHop';
+
+export interface AnimatingPawn {
+  pawnId: string;
+  color: PlayerColor;
+  path: [number, number][];
+  progress: Animated.Value;
+}
 
 interface LudoBoardProps {
   match: Match;
@@ -31,13 +40,9 @@ interface LudoBoardProps {
   onSelectMultipleActions: (actions: LegalAction[]) => void;
   captureShakeTrigger?: number;
   impactCoord?: [number, number] | null;
-  animatingPawn?: {
-    pawnId: string;
-    color: PlayerColor;
-    row: number;
-    col: number;
-    hopY?: Animated.Value;
-  } | null;
+  animatingPawn?: AnimatingPawn | null;
+  hiddenPawnId?: string;
+  surfaceRef?: React.Ref<View>;
 }
 
 interface PositionedPawnGroup {
@@ -59,11 +64,30 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   captureShakeTrigger = 0,
   impactCoord = null,
   animatingPawn = null,
+  hiddenPawnId,
+  surfaceRef,
 }) => {
+  const { appearance: { board, pawn } } = usePawnPreferences();
+  const theme = BOARD_THEMES[board];
+  const isCoast = board === 'coast';
+  const isCourt = board === 'court';
+  const isArcade = board === 'arcade';
   const framePadding = 8;
   const innerBoardSize = Math.max(220, boardSize - framePadding * 2);
   const cellSize = innerBoardSize / 15;
-  const tokenSize = Math.max(18, Math.round(cellSize * 0.82));
+  const { size: tokenSize, anchor: pawnAnchor } = getBoardPawnMetrics(cellSize, pawn);
+  const [startRow, startCol] = animatingPawn?.path[0] ?? [0, 0];
+  const waypoints = animatingPawn && getPawnHopKeyframes(animatingPawn.path);
+  const moveTransform = animatingPawn && waypoints ? [
+    { translateX: animatingPawn.progress.interpolate({
+      inputRange: waypoints.map(({ step }) => step),
+      outputRange: waypoints.map(({ col }) => (col - startCol) * cellSize),
+    }) },
+    { translateY: animatingPawn.progress.interpolate({
+      inputRange: waypoints.map(({ step }) => step),
+      outputRange: waypoints.map(({ row }) => (row - startRow) * cellSize),
+    }) },
+  ] : [];
 
   const shakeX = useRef(new Animated.Value(0)).current;
   const shakeY = useRef(new Animated.Value(0)).current;
@@ -136,7 +160,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     if (player.forfeited) continue;
     player.pawns.forEach((pawn, pawnIdx) => {
       if (pawn.state === 'PRISONER') return;
-      if (animatingPawn && pawn.id === animatingPawn.pawnId) return;
+      if (pawn.id === animatingPawn?.pawnId || pawn.id === hiddenPawnId) return;
 
       let row = 0;
       let col = 0;
@@ -198,8 +222,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     coordGroups.set(cKey, list);
   }
 
-  // 4 Corner Base Quadrants matching the reference image:
-  // Solid color background, large white rounded inner box, 4 colored circle ring sockets!
   const renderBaseZone = (
     color: PlayerColor,
     startRow: number,
@@ -207,17 +229,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   ) => {
     const palette = PLAYER_PALETTES[color];
     const boxSize = cellSize * 6;
-    const innerMargin = cellSize * 0.8;
+    const innerMargin = cellSize * (isCoast ? 0.09 : isCourt ? 0.57 : 0.8);
     const innerCardSize = boxSize - innerMargin * 2;
     const socketSize = cellSize * 1.35;
-
-    // Relative corner indices for base slots
-    const cornerSlots = [
-      { r: 1.5, c: 1.5 },
-      { r: 1.5, c: 3.5 },
-      { r: 3.5, c: 1.5 },
-      { r: 3.5, c: 3.5 },
-    ];
 
     return (
       <View
@@ -229,11 +243,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             left: startCol * cellSize,
             width: boxSize,
             height: boxSize,
-            backgroundColor: palette.primary,
+            backgroundColor: isCoast ? 'transparent' : theme.colors[color],
+            borderColor: isCoast ? 'transparent' : theme.line,
           },
         ]}
       >
-        {/* White Rounded Inner Squircle */}
         <View
           style={[
             styles.baseInnerWhite,
@@ -242,24 +256,34 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               left: innerMargin,
               width: innerCardSize,
               height: innerCardSize,
-              borderRadius: Math.round(innerCardSize * 0.22),
+              borderRadius: Math.round(innerCardSize * (isArcade ? 0.04 : 0.19)),
+              backgroundColor: isCoast ? 'transparent' : isCourt ? palette.softTint : '#FFFFFF',
+              ...(isCoast && styles.islandInset),
             },
           ]}
         >
-          {/* 4 Colored Ring Circular Sockets */}
-          {cornerSlots.map((slot, idx) => (
+          {(isCoast || isCourt) && (
+            <Image
+              source={isCoast ? COAST_ISLAND : COURT_INLAY}
+              style={styles.basePainting}
+              resizeMode="stretch"
+              fadeDuration={0}
+            />
+          )}
+          {BASE_SLOT_COORDS[color].map(([row, col], idx) => (
             <View
               key={`slot_ring_${color}_${idx}`}
               style={[
                 styles.socketRing,
                 {
                   width: socketSize,
-                  height: socketSize,
+                  height: isCoast ? socketSize * 0.64 : socketSize,
                   borderRadius: socketSize / 2,
-                  borderColor: palette.primary,
-                  borderWidth: Math.max(2.5, cellSize * 0.08),
-                  top: (slot.r * cellSize) - innerMargin - socketSize / 2 + cellSize * 0.5,
-                  left: (slot.c * cellSize) - innerMargin - socketSize / 2 + cellSize * 0.5,
+                  borderColor: isCoast ? palette.dark : theme.colors[color],
+                  backgroundColor: isCoast || isArcade ? theme.colors[color] : isCourt ? palette.softTint : '#FFFFFF',
+                  borderWidth: isArcade ? 1 : Math.max(2, cellSize * 0.08),
+                  top: (row - startRow + 0.5) * cellSize - innerMargin - socketSize * (isCoast ? 0.32 : 0.5),
+                  left: (col - startCol + 0.5) * cellSize - innerMargin - socketSize / 2,
                 },
               ]}
             />
@@ -283,138 +307,169 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
       style={[
         styles.boardOuterFrame,
         {
+          backgroundColor: theme.frame,
+          borderColor: theme.rim,
+          borderRadius: isArcade ? 8 : 24,
           width: boardSize,
           height: boardSize,
           padding: framePadding,
           transform: [{ translateX: shakeX }, { translateY: shakeY }],
         },
+        isCoast && styles.openWaterFrame,
       ]}
     >
       <View
+        ref={surfaceRef}
+        collapsable={false}
         style={[
           styles.innerBoardSurface,
-          { width: innerBoardSize, height: innerBoardSize },
+          {
+            width: innerBoardSize,
+            height: innerBoardSize,
+            backgroundColor: theme.surface,
+            borderColor: theme.line,
+            borderRadius: isArcade ? 3 : 18,
+          },
+          isCoast && styles.openWaterSurface,
         ]}
       >
-        {/* 4 Corner Bases */}
-        {renderBaseZone('RED', 0, 0)}
-        {renderBaseZone('GREEN', 0, 9)}
-        {renderBaseZone('YELLOW', 9, 9)}
-        {renderBaseZone('BLUE', 9, 0)}
-
-        {/* Center 3x3 Finish Area with 4 Color Triangles */}
         <View
-          style={{
-            position: 'absolute',
-            top: 6 * cellSize,
-            left: 6 * cellSize,
-            width: 3 * cellSize,
-            height: 3 * cellSize,
-            zIndex: 10,
-          }}
+          pointerEvents="box-none"
+          style={[styles.boardArtwork, { borderRadius: isArcade ? 2 : 17 }, isCoast && styles.openWaterArtwork]}
         >
-          <Svg width={3 * cellSize} height={3 * cellSize}>
-            {/* Left Triangle - Red */}
-            <Polygon
-              points={`0,0 ${1.5 * cellSize},${1.5 * cellSize} 0,${3 * cellSize}`}
-              fill={PLAYER_PALETTES.RED.primary}
-              stroke="#2E3D52"
-              strokeWidth={1}
-            />
-            {/* Top Triangle - Green */}
-            <Polygon
-              points={`0,0 ${3 * cellSize},0 ${1.5 * cellSize},${1.5 * cellSize}`}
-              fill={PLAYER_PALETTES.GREEN.primary}
-              stroke="#2E3D52"
-              strokeWidth={1}
-            />
-            {/* Right Triangle - Yellow */}
-            <Polygon
-              points={`${3 * cellSize},0 ${3 * cellSize},${3 * cellSize} ${1.5 * cellSize},${1.5 * cellSize}`}
-              fill={PLAYER_PALETTES.YELLOW.primary}
-              stroke="#2E3D52"
-              strokeWidth={1}
-            />
-            {/* Bottom Triangle - Blue */}
-            <Polygon
-              points={`0,${3 * cellSize} ${3 * cellSize},${3 * cellSize} ${1.5 * cellSize},${1.5 * cellSize}`}
-              fill={PLAYER_PALETTES.BLUE.primary}
-              stroke="#2E3D52"
-              strokeWidth={1}
-            />
-            {/* Center border frame */}
-            <Rect
-              x={0}
-              y={0}
-              width={3 * cellSize}
-              height={3 * cellSize}
-              fill="none"
-              stroke="#2E3D52"
-              strokeWidth={1.5}
-            />
-          </Svg>
-        </View>
+          {isCoast && (
+            <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+              <View style={[styles.jetty, { top: cellSize * 6 + 4, width: innerBoardSize, height: cellSize * 3 }]} />
+              <View style={[styles.jetty, { left: cellSize * 6, top: 4, height: innerBoardSize, width: cellSize * 3 }]} />
+              <Image source={COAST_SLATE} fadeDuration={0} style={[styles.jetty, { top: cellSize * 6, width: innerBoardSize, height: cellSize * 3 }]} />
+              <Image source={COAST_SLATE} fadeDuration={0} style={[styles.jetty, { left: cellSize * 6, height: innerBoardSize, width: cellSize * 3 }]} />
+            </View>
+          )}
 
-        {/* 52 Main Track Squares + 20 Home Path Squares */}
-        {Array.from({ length: 15 }).map((_, r) =>
-          Array.from({ length: 15 }).map((__, c) => {
-            const key = `${r},${c}`;
-            const trackIdx = trackIndexByCoord.get(key);
-            const homeCell = homePathByCoord.get(key);
-            if (trackIdx === undefined && !homeCell) {
-              return null;
-            }
+          {/* 4 Corner Bases */}
+          {renderBaseZone('RED', 0, 0)}
+          {renderBaseZone('GREEN', 0, 9)}
+          {renderBaseZone('YELLOW', 9, 9)}
+          {renderBaseZone('BLUE', 9, 0)}
 
-            let cellBg = '#FFFFFF';
-            let iconNode: React.ReactNode = null;
-            const iconSize = Math.max(12, Math.round(cellSize * 0.58));
+          {/* Center 3x3 Finish Area with 4 Color Triangles */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 6 * cellSize,
+              left: 6 * cellSize,
+              width: 3 * cellSize,
+              height: 3 * cellSize,
+              zIndex: 10,
+            }}
+          >
+            <Svg width={3 * cellSize} height={3 * cellSize}>
+              {/* Left Triangle - Red */}
+              <Polygon
+                points={`0,0 ${1.5 * cellSize},${1.5 * cellSize} 0,${3 * cellSize}`}
+                fill={theme.colors.RED}
+                stroke={theme.line}
+                strokeWidth={1}
+              />
+              {/* Top Triangle - Green */}
+              <Polygon
+                points={`0,0 ${3 * cellSize},0 ${1.5 * cellSize},${1.5 * cellSize}`}
+                fill={theme.colors.GREEN}
+                stroke={theme.line}
+                strokeWidth={1}
+              />
+              {/* Right Triangle - Yellow */}
+              <Polygon
+                points={`${3 * cellSize},0 ${3 * cellSize},${3 * cellSize} ${1.5 * cellSize},${1.5 * cellSize}`}
+                fill={theme.colors.YELLOW}
+                stroke={theme.line}
+                strokeWidth={1}
+              />
+              {/* Bottom Triangle - Blue */}
+              <Polygon
+                points={`0,${3 * cellSize} ${3 * cellSize},${3 * cellSize} ${1.5 * cellSize},${1.5 * cellSize}`}
+                fill={theme.colors.BLUE}
+                stroke={theme.line}
+                strokeWidth={1}
+              />
+              {/* Center border frame */}
+              <Rect
+                x={0}
+                y={0}
+                width={3 * cellSize}
+                height={3 * cellSize}
+                fill="none"
+                stroke={theme.line}
+                strokeWidth={1.5}
+              />
+            </Svg>
+          </View>
 
-            if (homeCell) {
-              // Solid colored home runway as in the reference!
-              cellBg = PLAYER_PALETTES[homeCell.color].primary;
-            } else if (trackIdx !== undefined) {
-              // Check if starting square
-              for (const colColor of PLAYER_COLORS) {
-                if (COLOR_START_OFFSETS[colColor] === trackIdx) {
-                  cellBg = PLAYER_PALETTES[colColor].primary;
+          {/* 52 Main Track Squares + 20 Home Path Squares */}
+          {Array.from({ length: 15 }).map((_, r) =>
+            Array.from({ length: 15 }).map((__, c) => {
+              const key = `${r},${c}`;
+              const trackIdx = trackIndexByCoord.get(key);
+              const homeCell = homePathByCoord.get(key);
+              if (trackIdx === undefined && !homeCell) {
+                return null;
+              }
+
+              const neutralTile = (r + c) % 2 === 0 ? theme.track : theme.alternateTrack;
+              let cellBg = neutralTile;
+              let iconNode: React.ReactNode = null;
+              const iconSize = Math.max(12, Math.round(cellSize * 0.58));
+
+              if (homeCell) {
+                cellBg = theme.colors[homeCell.color];
+              } else if (trackIdx !== undefined) {
+                // Check if starting square
+                for (const colColor of PLAYER_COLORS) {
+                  if (COLOR_START_OFFSETS[colColor] === trackIdx) {
+                    cellBg = theme.colors[colColor];
+                  }
+                }
+                if (isProtectedSquare(trackIdx, match.rules)) {
+                  const starColor = STAR_SQUARE_INDICES.has(trackIdx) ? theme.star : '#FFFFFF';
+                  iconNode = renderStarSvg(starColor, iconSize);
                 }
               }
-              if (isProtectedSquare(trackIdx, match.rules)) {
-                const starColor = STAR_SQUARE_INDICES.has(trackIdx) ? '#FFB800' : '#FFFFFF';
-                iconNode = renderStarSvg(starColor, iconSize);
-              }
-            }
 
-            const cellGroups = coordGroups.get(key) || [];
-            const cellActions = cellGroups.flatMap(({ action }) => action ? [action] : []);
+              const insetColor = isCoast && cellBg !== neutralTile ? cellBg : undefined;
+              const cellGroups = coordGroups.get(key) || [];
+              const cellActions = cellGroups.flatMap(({ action }) => action ? [action] : []);
 
-            return (
-              <Pressable
-                key={`cell_${key}`}
-                disabled={cellActions.length === 0}
-                onPress={() => {
-                  if (cellActions.length === 1) {
-                    onSelectAction(cellActions[0]);
-                  } else if (cellActions.length > 1) {
-                    onSelectMultipleActions(cellActions);
-                  }
-                }}
-                style={[
-                  styles.trackCell,
-                  {
-                    top: r * cellSize,
-                    left: c * cellSize,
-                    width: cellSize,
-                    height: cellSize,
-                    backgroundColor: cellBg,
-                  },
-                ]}
-              >
-                {iconNode}
-              </Pressable>
-            );
-          })
-        )}
+              return (
+                <Pressable
+                  key={`cell_${key}`}
+                  disabled={cellActions.length === 0}
+                  onPress={() => {
+                    if (cellActions.length === 1) {
+                      onSelectAction(cellActions[0]);
+                    } else if (cellActions.length > 1) {
+                      onSelectMultipleActions(cellActions);
+                    }
+                  }}
+                  style={[
+                    styles.trackCell,
+                    {
+                      top: r * cellSize,
+                      left: c * cellSize,
+                      width: cellSize,
+                      height: cellSize,
+                      backgroundColor: isCoast ? `${neutralTile}AA` : cellBg,
+                      borderColor: theme.line,
+                      borderRadius: isCoast ? 3 : 0,
+                    },
+                  ]}
+                >
+                  {insetColor && <View pointerEvents="none" style={[styles.tileInlay, { backgroundColor: insetColor }]} />}
+                  {iconNode}
+                </Pressable>
+              );
+            })
+          )}
+        </View>
 
         {/* Landing / Capture Ripple Ring */}
         {rippleCoord && (
@@ -450,10 +505,10 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                 : 0;
 
             const pSize =
-              totalInCell > 1 ? Math.round(tokenSize * 0.85) : tokenSize;
-            const pHeight = Math.round(pSize * 1.15);
+              totalInCell > 1 ? Math.max(18, Math.round(tokenSize * 0.8)) : tokenSize;
+            const pHeight = Math.round(pSize * 1.25);
             const centerTop =
-              (group.row + 0.5) * cellSize - pHeight * 0.55 + offsetY;
+              (group.row + 0.5) * cellSize - pHeight * pawnAnchor + offsetY;
             const centerLeft =
               (group.col + 0.5) * cellSize - pSize / 2 + offsetX;
             const { action } = group;
@@ -489,10 +544,10 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             style={{
               position: 'absolute',
               top:
-                (animatingPawn.row + 0.5) * cellSize -
-                Math.round(tokenSize * 1.25) * 0.55,
-              left: (animatingPawn.col + 0.5) * cellSize - tokenSize / 2,
-              transform: animatingPawn.hopY ? [{ translateY: animatingPawn.hopY }] : [],
+                (startRow + 0.5) * cellSize -
+                Math.round(tokenSize * 1.25) * pawnAnchor,
+              left: (startCol + 0.5) * cellSize - tokenSize / 2,
+              transform: moveTransform,
               zIndex: 100,
             }}
           >
@@ -522,13 +577,25 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     elevation: 12,
   },
+  openWaterFrame: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  openWaterSurface: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  boardArtwork: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  openWaterArtwork: { overflow: 'visible' },
+  jetty: { position: 'absolute', backgroundColor: '#234956', borderRadius: 4 },
+  tileInlay: { position: 'absolute', top: 2, right: 2, bottom: 2, left: 2, borderRadius: 3 },
+  basePainting: { position: 'absolute', width: '100%', height: '100%' },
+  islandInset: { borderRadius: 0, shadowOpacity: 0, elevation: 0 },
   innerBoardSurface: {
     position: 'relative',
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1.5,
     borderColor: '#334155',
-    overflow: 'hidden',
   },
   baseZone: {
     position: 'absolute',
@@ -537,6 +604,7 @@ const styles = StyleSheet.create({
   },
   baseInnerWhite: {
     position: 'absolute',
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
