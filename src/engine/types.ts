@@ -1,4 +1,4 @@
-export type RulesetId = 'STANDARD' | 'CUSTOM_PRISON';
+export type RulesetId = 'STANDARD' | 'AFRICAN' | 'CUSTOM';
 export type PlayMode = 'SINGLE_DEVICE' | 'LAN';
 export type WinMode = 'CLASSIC' | 'FULL_RANKING';
 export type PlayerColor = 'RED' | 'GREEN' | 'YELLOW' | 'BLUE';
@@ -22,10 +22,10 @@ export interface RulesetConfig {
   maxPlayers: number;
   pawnsPerPlayer: number;
   diceFaces: number;
-  exitRoll: number;
+  exitRoll: number | null;
   safeSquaresEnabled: boolean;
   blockadesEnabled: boolean;
-  captureAction: 'RETURN_TO_BASE' | 'IMPRISON_IN_CAMP';
+  captureAction: 'RETURN_TO_BASE' | 'IMPRISON_IN_CAMP' | 'NONE';
   extraRollOnSix: boolean;
   extraRollOnCapture: boolean;
   extraRollOnFinish: boolean;
@@ -34,6 +34,11 @@ export interface RulesetConfig {
   exactFinishRequired: boolean;
   turnTimeoutSeconds: number | null;
 }
+
+export type CustomRules = Pick<RulesetConfig,
+  'exitRoll' | 'safeSquaresEnabled' | 'blockadesEnabled' | 'captureAction' |
+  'extraRollOnSix' | 'extraRollOnCapture' | 'extraRollOnFinish' | 'exactFinishRequired'
+>;
 
 export interface Pawn {
   id: string;
@@ -172,6 +177,7 @@ export interface CreateMatchParams {
   winMode?: WinMode;
   turnTimeoutSeconds?: number | null;
   thirdSixPenaltyEnabled?: boolean;
+  customRules?: Partial<CustomRules>;
   players: PlayerSetup[];
   startingPlayerIndex?: number;
 }
@@ -193,6 +199,7 @@ export interface LANLobby {
   winMode: WinMode;
   turnTimeoutSeconds: number;
   thirdSixPenaltyEnabled: boolean;
+  customRules?: Partial<CustomRules>;
   players: LobbyPlayer[];
   started: boolean;
 }

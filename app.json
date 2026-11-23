@@ -12,6 +12,7 @@
       "requireFullScreen": false,
       "bundleIdentifier": "com.ludo.local",
       "infoPlist": {
+        "UISupportedInterfaceOrientations~iphone": ["UIInterfaceOrientationPortrait"],
         "NSLocalNetworkUsageDescription": "Ludo uses the local Wi-Fi or hotspot network to discover and connect with nearby players for LAN matches.",
         "NSBonjourServices": ["_ludo-lan._tcp"]
       }

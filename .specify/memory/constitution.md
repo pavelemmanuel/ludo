@@ -19,9 +19,9 @@ Sync Impact Report:
 
 The game rules engine MUST be completely decoupled from the user interface, animations, and network transport. All state transitions—including dice rolls, legal move calculation, captures, imprisonments, blockades, and victory checks—MUST be deterministic given the current match state and die value. The UI MUST only render validated state and MUST never mutate pawn positions, prisons, or turn order directly.
 
-### II. Dual-Ruleset Parity & Configurability
+### II. Ruleset Parity & Configurability
 
-The engine MUST support both **Standard Ludo** (`rules.md`) and **Custom Prison Ludo** (`rues-ci.md`) through centralized, explicit rule configurations rather than duplicated game loops. Both rulesets MUST be equally playable in Single-Device and LAN modes, with zero ambiguity in edge-case resolution.
+The engine MUST support **Standard Ludo** (`rules.md`), **African Ludo** (`rules-ci.md`), and one configurable **Custom Ludo** mode through centralized, explicit rule configurations. All three modes MUST be equally playable in Single-Device and LAN modes, with zero ambiguity in edge-case resolution.
 
 ### III. Cross-Platform & Adaptive Phone/Tablet UX
 
@@ -33,14 +33,14 @@ Both play modes MUST function without an internet connection. Single-Device mode
 
 ### V. Test-First Rules & Sync Verification (NON-NEGOTIABLE)
 
-The rules engine MUST be fully testable headlessly without a graphical UI. Automated tests MUST cover all mandatory rules and edge cases from both rulesets—including three consecutive 6s, exact finish, protected squares, imprisonment and release, blockade formation and dissolution, and animation/turn locking—as well as LAN state synchronization and reconnection.
+The rules engine MUST be fully testable headlessly without a graphical UI. Automated tests MUST cover all mandatory rules and edge cases from the presets and configured rule combinations—including three consecutive 6s, exact finish, protected squares, imprisonment and release, blockade formation and dissolution, and animation/turn locking—as well as LAN state synchronization and reconnection.
 
 ### VI. Tactile Tabletop Art Direction & Game-Feel ("Juice")
 
 The application MUST look, sound, and feel like a crafted tabletop board game ("Royal Tabletop & Dungeon Prison" aesthetic), never a generic flat utility app with basic transitions:
 
 - **Tactile Materiality & Depth**: The board MUST feature a framed tabletop presentation (beveled royal gold/obsidian rim, recessed base sockets with inner shadows, distinct track tiles with subtle inner bevels, and an ornate 4-triangle center crown). Pawns MUST render as sculpted, multi-layered 3D-style game pieces with base pedestals, specular highlights, and drop shadows rather than flat circles.
-- **Thematic Mode Identity**: In **Standard Ludo**, protected start and star squares MUST glow with royal shield/crest motifs. In **Custom Prison Ludo**, each player's Prison Camp MUST look like a physical iron-barred dungeon cell holding captured enemy pawns, and active 2-pawn Blockades MUST render with an interlocking fortress/shield barrier visual on the board tile.
+- **Thematic Mode Identity**: In **Standard Ludo**, protected start and star squares MUST glow with royal shield/crest motifs. In **African Ludo**, each player's Prison Camp MUST look like a physical iron-barred dungeon cell holding captured enemy pawns, and active 2-pawn Blockades MUST render with an interlocking fortress/shield barrier visual on the board tile.
 - **Choreographed Motion & Sensory Juice**: Dice rolls MUST feature multi-frame tumbling, bounce scale, and pip-reveal impact. Pawns MUST hop tile-by-tile along their path with parabolic arc scaling rather than teleporting instantaneously. Captures, imprisonments, prison breaks, blockade formations, and center arrivals MUST trigger distinct visual callouts/effects and tactile haptic/audio feedback.
 - **Game-First HUD & Menus**: Screens and HUD controls MUST use game-styled crests, embossed arcade/tabletop buttons, glowing active-turn banners, and die trays rather than plain web/app form cards.
 
@@ -55,7 +55,7 @@ The application MUST look, sound, and feel like a crafted tabletop board game ("
 ## Development Workflow & Quality Gates
 
 - All features follow the Spec Kit workflow (`spec` → `plan` → `tasks` → `implement`).
-- Every change to core game logic MUST pass headless ruleset unit tests for both Standard Ludo and Custom Prison Ludo before merging.
+- Every change to core game logic MUST pass headless ruleset unit tests for Standard, African, and Custom Ludo before merging.
 - UI changes MUST be verified on both phone and tablet aspect ratios (including tablet landscape), using the connected ADB devices (`4I7WWVWZ9SOCYQO` for phone, `662648e9` for tablet) when available for physical on-device and LAN verification.
 - UI deliverables MUST satisfy Principle VI (sculpted pawns, beveled board framing, iron-barred prison cells, tile-by-tile pawn hopping, and tactile dice tray) before being marked complete.
 

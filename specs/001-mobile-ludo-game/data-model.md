@@ -4,7 +4,7 @@
 
 ## Enumerations
 
-- **`RulesetId`**: `'STANDARD' | 'CUSTOM_PRISON'`
+- **`RulesetId`**: `'STANDARD' | 'AFRICAN' | 'CUSTOM'`
 - **`PlayMode`**: `'SINGLE_DEVICE' | 'LAN'`
 - **`WinMode`**: `'CLASSIC' | 'FULL_RANKING'`
 - **`PlayerColor`**: `'RED' | 'GREEN' | 'YELLOW' | 'BLUE'`
@@ -17,18 +17,18 @@
 ## Entities
 
 ### 1. `RulesetConfig`
-Centralized configuration driving both rulesets without duplicating the engine loop.
+Centralized configuration shared by Standard, African, and Custom Ludo. Custom Ludo starts with the Standard rules and applies the host's selected options. Saved matches retain the effective configuration. Legacy `CUSTOM_PRISON` saves load as `AFRICAN`.
 
-| Field | Type | Standard (`STANDARD`) | Custom Prison (`CUSTOM_PRISON`) |
+| Field | Type | Standard (`STANDARD`) | African Ludo (`AFRICAN`) |
 |---|---|---|---|
-| `rulesetId` | `RulesetId` | `'STANDARD'` | `'CUSTOM_PRISON'` |
+| `rulesetId` | `RulesetId` | `'STANDARD'` | `'AFRICAN'` |
 | `maxPlayers` | `number` | `4` | `4` |
 | `pawnsPerPlayer` | `number` | `4` | `4` |
 | `diceFaces` | `number` | `6` | `6` |
-| `exitRoll` | `number` | `6` | `6` |
+| `exitRoll` | `number \| null` | `6` | `6` |
 | `safeSquaresEnabled` | `boolean` | `true` (8 squares: 4 starts + 4 stars) | `false` (no protected squares) |
 | `blockadesEnabled` | `boolean` | `false` | `true` (2+ allied pawns on main track) |
-| `captureAction` | `'RETURN_TO_BASE' \| 'IMPRISON_IN_CAMP'` | `'RETURN_TO_BASE'` | `'IMPRISON_IN_CAMP'` |
+| `captureAction` | `'RETURN_TO_BASE' \| 'IMPRISON_IN_CAMP' \| 'NONE'` | `'RETURN_TO_BASE'` | `'IMPRISON_IN_CAMP'` |
 | `extraRollOnSix` | `boolean` | `true` | `true` |
 | `extraRollOnCapture` | `boolean` | `true` | `true` |
 | `extraRollOnFinish` | `boolean` | `true` | `true` |
@@ -83,7 +83,7 @@ Represents one of a player's 4 game pieces.
 **Position Mapping**:
 - Main-track index (when `state === 'TRACK'`): `boardIndex = (startOffset[color] + progress) % 52`.
 - Protected main-track indices in `STANDARD` mode: `{0, 8, 13, 21, 26, 34, 39, 47}` (4 start squares + 4 star squares).
-- Blockade check in `CUSTOM_PRISON` mode: a main-track `boardIndex` has a blockade for `color` if `count(pawns at boardIndex with pawn.color === color) >= 2`.
+- Blockade check when `blockadesEnabled` is true: a main-track `boardIndex` has a blockade for `color` if `count(pawns at boardIndex with pawn.color === color) >= 2`.
 
 ### 5. `LANLobby`
 Metadata advertised on the local network before a LAN match starts.
@@ -94,7 +94,7 @@ Metadata advertised on the local network before a LAN match starts.
 | `roomCode` | `string` | 4–6 character alphanumeric code for manual join |
 | `hostName` | `string` | Host display name |
 | `hostAddress` | `string` | Local IPv4 address and port (e.g., `192.168.1.42:8765`) |
-| `rulesetId` | `RulesetId` | `'STANDARD'` or `'CUSTOM_PRISON'` |
+| `rulesetId` | `RulesetId` | `'STANDARD'`, `'AFRICAN'`, or `'CUSTOM'` |
 | `winMode` | `WinMode` | `'CLASSIC'` or `'FULL_RANKING'` |
 | `turnTimeoutSeconds` | `number` | Default `30`, configurable by host |
 | `players` | `LobbyPlayer[]` | 1 to 4 connected players with chosen colors |

@@ -28,7 +28,7 @@
 
 | Message Type | Payload | Purpose |
 |---|---|---|
-| `LOBBY_STATE` | `{ lobby: LANLobby }` | Updates connected roster, colors, and ruleset before start |
+| `LOBBY_STATE` | `{ lobby: LANLobby }` | Updates connected roster, colors, ruleset, and optional `customRules` before start |
 | `MATCH_STATE` | `{ match: Match, events: GameEvent[] }` | Full authoritative state + latest events for animation |
 | `ACTION_REJECTED` | `{ reason: string }` | Sent to requesting client on invalid/out-of-turn intent |
 | `PLAYER_DISCONNECTED` | `{ playerId, graceEndsAtMs }` | Notifies all peers of temporary disconnect |

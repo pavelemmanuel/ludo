@@ -9,11 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LANLobby, Match, RulesetId, WinMode } from '../../engine/types';
-import { Translations } from '../../i18n/translations';
+import { RULESET_IDS } from '../../engine/rulesets';
+import { CustomRules, LANLobby, Match, RulesetId, WinMode } from '../../engine/types';
+import { getRulesetLabel, Translations } from '../../i18n/translations';
 import { DEFAULT_LAN_PORT, sharedDiscovery } from '../../lan/discovery';
 import { HostServer } from '../../lan/hostServer';
 import { PeerClient } from '../../lan/peerClient';
+import { CustomRulesSettings } from '../components/CustomRulesSettings';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
@@ -39,8 +41,9 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
 }) => {
   const [tab, setTab] = useState<'HOST' | 'JOIN'>('HOST');
   const [playerName, setPlayerName] = useState('Joueur LAN');
-  const [rulesetId, setRulesetId] = useState<RulesetId>('CUSTOM_PRISON');
-  const [winMode] = useState<WinMode>('CLASSIC');
+  const [rulesetId, setRulesetId] = useState<RulesetId>('AFRICAN');
+  const [customRules, setCustomRules] = useState<Partial<CustomRules>>({});
+  const [winMode, setWinMode] = useState<WinMode>('CLASSIC');
   const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
   const [turnTimeoutSeconds, setTurnTimeoutSeconds] = useState<number>(30);
 
@@ -86,9 +89,10 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
     const server = new HostServer({
       hostName: playerName,
       rulesetId,
-      winMode,
+      winMode: rulesetId === 'CUSTOM' ? winMode : 'CLASSIC',
       turnTimeoutSeconds,
       thirdSixPenaltyEnabled,
+      customRules: rulesetId === 'CUSTOM' ? customRules : undefined,
     });
     setHostServer(server);
     setActiveLobby({ ...server.getLobby() });
@@ -202,11 +206,14 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                 <>
                   <Text style={styles.label}>{t.rulesetLabel}</Text>
                   <View style={styles.rowBtns}>
-                    {(['STANDARD', 'CUSTOM_PRISON'] as const).map((rId) => {
+                    {RULESET_IDS.map((rId) => {
                       const active = rulesetId === rId;
                       return (
                         <Pressable
                           key={rId}
+                          accessibilityRole="radio"
+                          accessibilityLabel={getRulesetLabel(t, rId)}
+                          accessibilityState={{ checked: active }}
                           onPress={() => {
                             feedback.triggerHaptic('light');
                             feedback.playSfx('ui_card_toggle');
@@ -220,17 +227,37 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                               active && styles.chipTextActive,
                             ]}
                           >
-                            {rId === 'STANDARD'
-                              ? t.standardRuleset
-                              : t.customPrisonRuleset}
+                            {getRulesetLabel(t, rId)}
                           </Text>
                         </Pressable>
                       );
                     })}
                   </View>
 
+                  {rulesetId === 'CUSTOM' && (
+                    <>
+                      <CustomRulesSettings t={t} value={customRules} onChange={(changes) => setCustomRules((rules) => ({ ...rules, ...changes }))} />
+                      <Text style={styles.label}>{t.winModeLabel}</Text>
+                      <View style={styles.rowBtns}>
+                        {(['CLASSIC', 'FULL_RANKING'] as const).map((mode) => (
+                          <Pressable
+                            key={mode}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: mode === winMode }}
+                            style={[styles.chip, mode === winMode && styles.chipActive]}
+                            onPress={() => setWinMode(mode)}
+                          >
+                            <Text style={[styles.chipText, mode === winMode && styles.chipTextActive]}>
+                              {mode === 'CLASSIC' ? t.classicWin : t.fullRankingWin}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </>
+                  )}
+
                   <Text style={[styles.label, { marginTop: 6 }]}>
-                    {t.turnTimerLabel} (LAN: 30s)
+                    {t.turnTimerLabel}
                   </Text>
                   <View style={styles.rowBtns}>
                     {[15, 30, 45, 0].map((sec) => {
@@ -284,6 +311,18 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                         </Text>
                       </View>
                     </View>
+
+                    <Text style={styles.label}>{getRulesetLabel(t, activeLobby.rulesetId)}</Text>
+                    {activeLobby.rulesetId === 'CUSTOM' && (
+                      <CustomRulesSettings
+                        t={t}
+                        value={activeLobby.customRules}
+                        onChange={(changes) => {
+                          setCustomRules((rules) => ({ ...rules, ...changes }));
+                          hostServer.updateLobbySettings({ customRules: changes });
+                        }}
+                      />
+                    )}
 
                     <ThirdSixSetting
                       t={t}
@@ -367,7 +406,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                         Salon [{lob.roomCode}] • {lob.hostName}
                       </Text>
                       <Text style={styles.discoveredSub}>
-                        {lob.rulesetId} • {lob.players.length}/4 •{' '}
+                        {getRulesetLabel(t, lob.rulesetId)} • {lob.players.length}/4 •{' '}
                         {lob.hostAddress}
                       </Text>
                     </View>

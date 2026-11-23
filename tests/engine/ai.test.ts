@@ -8,7 +8,7 @@ describe('AI Move Selection & Match Persistence (US5)', () => {
   it('AI_EASY, AI_NORMAL, and AI_HARD always choose a valid legal action and prioritize captures in Normal/Hard', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Bot', color: 'RED', type: 'AI_HARD' },
@@ -39,7 +39,7 @@ describe('AI Move Selection & Match Persistence (US5)', () => {
   it('serializeMatch and deserializeMatch preserve 100% of Match state including prison camps and consecutiveSixes', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 1,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },

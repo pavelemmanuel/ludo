@@ -30,7 +30,7 @@ import {
   rollDice,
 } from '../../engine/turn';
 import { GameEvent, LegalAction, Match } from '../../engine/types';
-import { Translations } from '../../i18n/translations';
+import { getRulesetLabel, Translations } from '../../i18n/translations';
 import { HostServer } from '../../lan/hostServer';
 import type { HostToClientMessage } from '../../lan/protocol';
 import { PeerClient } from '../../lan/peerClient';
@@ -759,9 +759,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               >
                 <View style={styles.rulesetBadge}>
                   <Text style={styles.rulesetBadgeText}>
-                    {match.rules.rulesetId === 'CUSTOM_PRISON'
-                      ? 'PRISON & BARRIÈRES'
-                      : 'STANDARD'}
+                    {getRulesetLabel(t, match.rules.rulesetId)}
                   </Text>
                 </View>
 

@@ -57,12 +57,6 @@ function LudoApp() {
     loadSavedSingleDeviceMatch().then(setSavedMatch);
   }, []);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.LudoNative?.setMatchActive?.(isPlaying);
-    }
-  }, [isPlaying]);
-
   const handleLanguageChange = (lang: Language) => {
     setLanguage(lang);
     savePreferredLanguage(lang);

@@ -1,4 +1,10 @@
-import { PlayerColor, RulesetConfig, RulesetId } from './types';
+import { CustomRules, PlayerColor, RulesetConfig, RulesetId } from './types';
+
+export const RULESET_IDS = ['STANDARD', 'AFRICAN', 'CUSTOM'] as const;
+
+export function normalizeRulesetId(id: RulesetId | 'CUSTOM_PRISON'): RulesetId {
+  return id === 'CUSTOM_PRISON' ? 'AFRICAN' : id;
+}
 
 export const PLAYER_COLORS: PlayerColor[] = ['RED', 'GREEN', 'YELLOW', 'BLUE'];
 
@@ -28,11 +34,7 @@ export const HOME_PATH_START_PROGRESS = MAIN_TRACK_LENGTH - 1;
 export const HOME_PATH_END_PROGRESS = HOME_PATH_START_PROGRESS + 4;
 export const FINISHED_PROGRESS = HOME_PATH_END_PROGRESS + 1;
 
-export const STANDARD_RULESET: RulesetConfig = {
-  rulesetId: 'STANDARD',
-  maxPlayers: 4,
-  pawnsPerPlayer: 4,
-  diceFaces: 6,
+export const DEFAULT_CUSTOM_RULES: CustomRules = {
   exitRoll: 6,
   safeSquaresEnabled: true,
   blockadesEnabled: false,
@@ -40,39 +42,40 @@ export const STANDARD_RULESET: RulesetConfig = {
   extraRollOnSix: true,
   extraRollOnCapture: true,
   extraRollOnFinish: true,
-  thirdSixPenaltyEnabled: false,
-  maxConsecutiveSixes: 3,
   exactFinishRequired: true,
-  turnTimeoutSeconds: null,
 };
 
-export const CUSTOM_PRISON_RULESET: RulesetConfig = {
-  rulesetId: 'CUSTOM_PRISON',
+export const STANDARD_RULESET: RulesetConfig = {
+  ...DEFAULT_CUSTOM_RULES,
+  rulesetId: 'STANDARD',
   maxPlayers: 4,
   pawnsPerPlayer: 4,
   diceFaces: 6,
-  exitRoll: 6,
+  thirdSixPenaltyEnabled: false,
+  maxConsecutiveSixes: 3,
+  turnTimeoutSeconds: null,
+};
+
+export const AFRICAN_RULESET: RulesetConfig = {
+  ...STANDARD_RULESET,
+  rulesetId: 'AFRICAN',
   safeSquaresEnabled: false,
   blockadesEnabled: true,
   captureAction: 'IMPRISON_IN_CAMP',
-  extraRollOnSix: true,
-  extraRollOnCapture: true,
-  extraRollOnFinish: true,
-  thirdSixPenaltyEnabled: false,
-  maxConsecutiveSixes: 3,
-  exactFinishRequired: true,
-  turnTimeoutSeconds: null,
 };
 
 export function getRulesetConfig(
   rulesetId: RulesetId,
   turnTimeoutSeconds?: number | null,
-  thirdSixPenaltyEnabled?: boolean
+  thirdSixPenaltyEnabled?: boolean,
+  customRules?: Partial<CustomRules>,
 ): RulesetConfig {
   const base =
-    rulesetId === 'CUSTOM_PRISON' ? CUSTOM_PRISON_RULESET : STANDARD_RULESET;
+    rulesetId === 'AFRICAN' ? AFRICAN_RULESET : STANDARD_RULESET;
   return {
     ...base,
+    ...(rulesetId === 'CUSTOM' ? customRules : undefined),
+    rulesetId,
     thirdSixPenaltyEnabled: thirdSixPenaltyEnabled ?? base.thirdSixPenaltyEnabled,
     turnTimeoutSeconds:
       turnTimeoutSeconds !== undefined ? turnTimeoutSeconds : base.turnTimeoutSeconds,

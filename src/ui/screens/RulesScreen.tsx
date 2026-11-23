@@ -72,7 +72,7 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({ t, onBack }) => {
 
           <View style={[styles.bookletCard, { borderColor: THEME.brass }]}>
             <Text style={[styles.cardTitle, { color: THEME.brassLip }]}>
-              2. {t.customPrisonRuleset}
+              2. {t.africanRuleset}
             </Text>
             <View style={[styles.divider, { backgroundColor: THEME.brass }]} />
             <Text style={styles.bullet}>
@@ -93,6 +93,12 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({ t, onBack }) => {
             <Text style={styles.bullet}>
               • Victoire : le premier joueur avec ses 4 pions au centre gagne immédiatement (aucune capture obligatoire).
             </Text>
+          </View>
+
+          <View style={styles.bookletCard}>
+            <Text style={styles.cardTitle}>3. {t.customRuleset}</Text>
+            <View style={styles.divider} />
+            <Text style={styles.bullet}>{t.customRulesetDesc}</Text>
           </View>
         </Animated.View>
       </ScrollView>

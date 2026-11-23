@@ -39,6 +39,8 @@ function CampMark({ controls }: { controls: ControlStyle }) {
       </>}
       {controls === 'crest' && <Path d="M4 15V8a5 5 0 0 1 10 0v7Zm3 0V6m4 9V6" strokeLinejoin="round" />}
       {controls === 'console' && <Path d="M2.5 5V3h4m5 0h4v2m0 8v2h-4m-5 0h-4v-2M5 9h8m-4-3v6" />}
+      {controls === 'meadow' && <Path d="M4 14V7a2.5 2.5 0 0 1 5 0v7m0-7a2.5 2.5 0 0 1 5 0v7M3 14h12" strokeLinecap="round" />}
+      {controls === 'sugar' && <Path d="M3 9a6 6 0 0 1 12 0H3Zm2 1 1 5h6l1-5" strokeLinejoin="round" />}
     </Svg>
   );
 }
@@ -53,6 +55,8 @@ function ClosedCell({ shape, color }: { shape: string; color: string }) {
       </>}
       {shape === 'arch' && <Path d="M5 14V7a4 4 0 0 1 8 0v7H5Zm4 0V4" />}
       {shape === 'grid' && <Path d="M4 4h10v10H4zm1 5h8m-4-4v8" />}
+      {shape === 'hedge' && <Path d="M4.5 12.5c0-5 3-7.5 9-8-.5 6-3 9-8 9m0 0 4.5-4.5" strokeLinecap="round" />}
+      {shape === 'cup' && <Path d="M4 7.5h10l-2 6H6l-2-6Z" strokeLinejoin="round" />}
     </Svg>
   );
 }
@@ -61,7 +65,7 @@ export function PrisonCamp({
   campOwner, match, legalActions, onSelectAction, t, compact = false, flightSlot,
 }: PrisonCampProps) {
   const { appearance: { controls } } = usePawnPreferences();
-  if (match.rules.rulesetId !== 'CUSTOM_PRISON') return null;
+  if (match.rules.captureAction !== 'IMPRISON_IN_CAMP') return null;
 
   const theme = CONTROL_THEMES[controls];
   const { prison } = theme;

@@ -224,11 +224,11 @@ export function executeAction(
   }
 
   // Check capture on main track (LUD-021..032 & R-08..09)
-  if (landedBoardIdx !== null && !isProtectedSquare(landedBoardIdx, match.rules)) {
+  if (landedBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(landedBoardIdx, match.rules)) {
     const occupants = getPawnsAtBoardIndex(match, landedBoardIdx);
     const enemyPawns = occupants.filter((p) => p.color !== pawn.color);
 
-    // Both Standard Ludo (LUD-032) and Custom Prison Ludo (R-08) only capture an isolated single enemy pawn on the target square
+    // Only an isolated enemy pawn can be captured.
     if (enemyPawns.length === 1) {
       const victim = enemyPawns[0];
       capturedAny = true;
@@ -256,15 +256,14 @@ export function executeAction(
         });
       }
     }
+  }
 
-    // Check if arriving formed an allied blockade
-    if (hasColorBlockadeAt(match, landedBoardIdx, pawn.color)) {
-      events.push({
-        type: 'BLOCKADE_FORMED',
-        color: pawn.color,
-        boardIndex: landedBoardIdx,
-      });
-    }
+  if (landedBoardIdx !== null && hasColorBlockadeAt(match, landedBoardIdx, pawn.color)) {
+    events.push({
+      type: 'BLOCKADE_FORMED',
+      color: pawn.color,
+      boardIndex: landedBoardIdx,
+    });
   }
 
   // Check victory immediately after move (LUD-050 & R-31)
@@ -326,7 +325,7 @@ export function executeAction(
 
 /**
  * Forfeits a player (FR-027): removes their active pawns from the track while keeping
- * their Prison Camp intact in Custom Prison Ludo so opponents can still release prisoners on a 6.
+ * their Prison Camp intact in African Ludo so opponents can still release prisoners on a 6.
  */
 export function forfeitPlayer(
   inputMatch: Match,

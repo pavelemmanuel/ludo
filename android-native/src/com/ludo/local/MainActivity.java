@@ -36,17 +36,8 @@ public final class MainActivity extends Activity {
     private static final String VIRTUAL_ORIGIN = "https://appassets.ludo.local";
     private static final int TABLET_MIN_WIDTH_DP = 600;
     private WebView webView;
-    private boolean matchActive;
 
     public final class NativeBridge {
-        @JavascriptInterface
-        public void setMatchActive(boolean active) {
-            runOnUiThread(() -> {
-                matchActive = active;
-                updateOrientation(getResources().getConfiguration());
-            });
-        }
-
         @JavascriptInterface
         public String getLocalIp() {
             try {
@@ -72,6 +63,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        updateOrientation(getResources().getConfiguration());
 
         Window window = getWindow();
         if (window != null) {
@@ -154,9 +146,9 @@ public final class MainActivity extends Activity {
 
     private void updateOrientation(Configuration configuration) {
         boolean compactScreen = configuration.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP;
-        int orientation = matchActive && compactScreen
+        int orientation = compactScreen
             ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+            : ActivityInfo.SCREEN_ORIENTATION_USER;
         if (getRequestedOrientation() != orientation) {
             setRequestedOrientation(orientation);
         }

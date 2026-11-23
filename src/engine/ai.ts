@@ -31,11 +31,11 @@ function scoreAction(
   }
 
   // 2. Check capture opportunity
-  if (targetBoardIdx !== null && !isProtectedSquare(targetBoardIdx, match.rules)) {
+  if (targetBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(targetBoardIdx, match.rules)) {
     const occupants = getPawnsAtBoardIndex(match, targetBoardIdx);
     const enemies = occupants.filter((p) => p.color !== player.color);
     if (enemies.length === 1) {
-      score += match.rules.rulesetId === 'CUSTOM_PRISON' ? 160 : 140;
+      score += match.rules.captureAction === 'IMPRISON_IN_CAMP' ? 160 : 140;
     }
   }
 
@@ -46,7 +46,7 @@ function scoreAction(
     score += 105;
   }
 
-  // 4. Forming an allied blockade (Custom Prison) or reaching a safe square (Standard)
+  // 4. Forming an allied blockade (African Ludo) or reaching a safe square (Standard)
   if (targetBoardIdx !== null) {
     if (isProtectedSquare(targetBoardIdx, match.rules)) {
       score += 55;
@@ -69,7 +69,7 @@ function scoreAction(
       }
     }
 
-    if (targetBoardIdx !== null && !isProtectedSquare(targetBoardIdx, match.rules)) {
+    if (targetBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(targetBoardIdx, match.rules)) {
       for (let dist = 1; dist <= 6; dist++) {
         const behindIdx = (targetBoardIdx - dist + 52) % 52;
         const behindOccupants = getPawnsAtBoardIndex(match, behindIdx);

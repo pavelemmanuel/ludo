@@ -40,7 +40,7 @@ export const DesignSandboxScreen: React.FC<DesignSandboxScreenProps> = ({
   const mockMatch: Match = useMemo(() => {
     const m = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       winMode: 'CLASSIC',
       turnTimeoutSeconds: null,
       players: [

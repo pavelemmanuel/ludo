@@ -19,7 +19,7 @@
 - **Rationale**:
   - Satisfies Constitution Principle I (Pure, Deterministic Rules Engine) and Principle V (Test-First Rules & Sync Verification).
   - The exact same engine runs in Single-Device mode, drives AI decisions, powers the authoritative LAN Host, and executes in headless unit tests.
-  - Supports both **Standard Ludo** (`rules.md`) and **Custom Prison Ludo** (`rues-ci.md`) via a single `RulesetConfig` object rather than separate game loops.
+  - Supports **Standard Ludo** (`rules.md`), **African Ludo** (`rules-ci.md`), and **Custom Ludo** via a single `RulesetConfig` object rather than separate game loops.
 - **Alternatives Considered**:
   - *UI-coupled state hooks*: Violates determinism and makes automated testing of 3-sixes, blockades, and prison edge cases brittle.
 

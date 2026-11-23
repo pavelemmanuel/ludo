@@ -13,7 +13,7 @@
 ### Session 2026-11-22
 
 - Q: What should happen when a player in a LAN match disconnects and does not reconnect within the grace period? → A: Forfeit the disconnected player and remove their pawns from the board.
-- Q: In Custom Prison Ludo, what should happen to enemy prisoners held in a player's prison camp if that player forfeits or disconnects past the grace period? → A: Keep the forfeiting player's prison camp visible so owners can still release their prisoners on a 6.
+- Q: In African Ludo, what should happen to enemy prisoners held in a player's prison camp if that player forfeits or disconnects past the grace period? → A: Keep the forfeiting player's prison camp visible so owners can still release their prisoners on a 6.
 - Q: How should the per-turn timer behave by default in Single-Device and LAN matches? → A: Enabled by default in LAN mode (configurable by host), disabled by default in Single-Device mode.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -38,17 +38,17 @@ Two to four players gather around a single phone or tablet (iOS or Android) to p
 
 ---
 
-### User Story 2 - Custom Prison Ludo Ruleset (Priority: P2)
+### User Story 2 - African Ludo Ruleset (Priority: P2)
 
-Players can select the **Custom Prison Ludo** ruleset when creating a match (in either Single-Device or LAN mode). In this variant, there are no protected squares anywhere on the main track, capturing an isolated enemy pawn sends it to the captor's prison camp instead of back to its base, two or more allied pawns on the same main-track square form an impassable blockade, and rolling a 6 is required to release a prisoner back to its owner's base.
+Players can select the **African Ludo** ruleset when creating a match (in either Single-Device or LAN mode). In this variant, there are no protected squares anywhere on the main track, capturing an isolated enemy pawn sends it to the captor's prison camp instead of back to its base, two or more allied pawns on the same main-track square form an impassable blockade, and rolling a 6 is required to release a prisoner back to its owner's base.
 
-**Why this priority**: Supporting the second ruleset fulfills the core dual-ruleset requirement and transforms gameplay strategy through imprisonment and blockades while reusing the core board and turn loop.
+**Why this priority**: Imprisonment and blockades change gameplay strategy while reusing the core board and turn loop.
 
-**Independent Test**: Can be fully tested by starting a Custom Prison Ludo match and verifying that start/star squares allow captures, captured pawns enter the captor's prison camp, 2+ allied pawns block enemy passage and landing, and rolling a 6 can release a prisoner to its own base even if an enemy blockade occupies the start square.
+**Independent Test**: Can be fully tested by starting an African Ludo match and verifying that start/star squares allow captures, captured pawns enter the captor's prison camp, 2+ allied pawns block enemy passage and landing, and rolling a 6 can release a prisoner to its own base even if an enemy blockade occupies the start square.
 
 **Acceptance Scenarios**:
 
-1. **Given** a Custom Prison Ludo match, **When** a pawn lands on a main-track square (including start and star squares) occupied by exactly one opponent pawn, **Then** the opponent pawn is captured, enters the `PRISONER` state, and is placed in the capturing player's prison camp.
+1. **Given** an African Ludo match, **When** a pawn lands on a main-track square (including start and star squares) occupied by exactly one opponent pawn, **Then** the opponent pawn is captured, enters the `PRISONER` state, and is placed in the capturing player's prison camp.
 2. **Given** a player has one or more pawns in enemy prison camps, **When** that player rolls a 6, **Then** they may choose to release one of their prisoners from any enemy prison camp onto their own color's start square (consuming the 6 and granting an extra roll).
 3. **Given** a player attempts to exit a pawn from base, **When** the start square contains a single opponent pawn, **Then** that opponent pawn is captured and imprisoned in the exiting player's camp (granting only one extra roll total); **When** the start square contains an enemy blockade, **Then** that exit is forbidden.
 4. **Given** two or more allied pawns occupy the same main-track square, **When** an opponent pawn attempts to land on, pass through, or capture that square, **Then** the move is illegal and blocked; **When** one allied pawn leaves leaving only one pawn behind, **Then** the blockade dissolves and the remaining pawn becomes capturable.
@@ -58,7 +58,7 @@ Players can select the **Custom Prison Ludo** ruleset when creating a match (in 
 
 ### User Story 3 - LAN Multiplayer Playing Across Devices (Priority: P3)
 
-Two to four players on separate iOS and Android phones or tablets connected to the same local Wi-Fi network or mobile hotspot play together without an internet connection. One player hosts a match (choosing Standard Ludo or Custom Prison Ludo), and the other players discover the lobby on the local network (or join via room code / local address) and play in real time with synchronized board state.
+Two to four players on separate iOS and Android phones or tablets connected to the same local Wi-Fi network or mobile hotspot play together without an internet connection. One player hosts a match (choosing Standard Ludo, African Ludo, or Custom Ludo), and the other players discover the lobby on the local network (or join via room code / local address) and play in real time with synchronized board state.
 
 **Why this priority**: LAN multiplayer is the second major play mode requested by the user, enabling multi-device play across iOS and Android without requiring external servers or internet access.
 
@@ -75,7 +75,7 @@ Two to four players on separate iOS and Android phones or tablets connected to t
 
 ### User Story 4 - Responsive Phone & Tablet Experience (Priority: P4)
 
-Players on both compact smartphones and large tablets (across iOS and Android) enjoy a clear, comfortable, and responsive interface. The game board, pawn bases, prison camps (in Custom Prison mode), dice control, and player status panels adapt cleanly to different screen sizes, aspect ratios, and orientations without overlapping or clipping interactive elements.
+Players on both compact smartphones and large tablets (across iOS and Android) enjoy a clear, comfortable, and responsive interface. The game board, pawn bases, prison camps (in African Ludo), dice control, and player status panels adapt cleanly to different screen sizes, aspect ratios, and orientations without overlapping or clipping interactive elements.
 
 **Why this priority**: Ensuring usability across both phones and tablets on iOS and Android is an explicit requirement that directly affects playability and tap accuracy.
 
@@ -110,10 +110,10 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 
 - **No legal moves available**: When a player rolls and no pawn can exit, be released, or move legally (including when all active moves exceed the exact center distance or are blocked by enemy blockades), the roll is forfeited and the turn resolves (granting a re-roll only if the roll was a 6 and not the 3rd consecutive 6).
 - **Three consecutive 6s**: If a player rolls 6, then 6, then 6 in the same turn, the 3rd 6 is cancelled without moving any pawn, the first two moves are preserved, and the turn immediately passes. Capture or finish bonus rolls do not increment the consecutive-6 counter.
-- **Simultaneous bonus triggers**: If a move on a 6 also results in a capture (e.g., exiting or releasing onto an isolated enemy pawn in Custom Prison mode, or landing on an opponent with a 6), the player receives only **one** extra roll, never stacked multiple rolls.
+- **Simultaneous bonus triggers**: If a move on a 6 also results in a capture (e.g., exiting onto an isolated enemy pawn in African Ludo, or landing on an opponent with a 6), the player receives only **one** extra roll, never stacked multiple rolls.
 - **Victory priority over bonus**: If a player's 4th pawn reaches the center, the game immediately verifies victory and ends the match (or assigns rank in Full Ranking mode) before granting any finish extra roll.
-- **Exit/Release blocked by enemy blockade (Custom Prison)**: If a player rolls a 6 and has pawns in base or prison, but their own start square is occupied by an enemy blockade (2+ enemy pawns), they cannot exit or release onto that square; they may still use the 6 to move another active pawn if legal, and still receive the extra roll from the 6 (unless it was their 3rd consecutive 6).
-- **Blockade dissolution (Custom Prison)**: When a 2-pawn blockade has one pawn moved away, the remaining single pawn immediately loses blockade protection and becomes capturable.
+- **Exit blocked by enemy blockade (African Ludo)**: If an enemy blockade occupies the start square, a pawn cannot exit the base. On a 6, the player can still release a prisoner to its own base or move an active pawn if legal.
+- **Blockade dissolution (African Ludo)**: When a 2-pawn blockade has one pawn moved away, the remaining single pawn immediately loses blockade protection and becomes capturable.
 - **Rapid double-taps & interrupted animations**: Double-tapping the die or a pawn must never trigger two rolls or two moves; if an animation is interrupted (e.g., app backgrounded or brief LAN hiccup), the visual board must snap to the authoritative logical state.
 - **LAN Host/Peer disconnect**: If a peer disconnects in LAN mode, their turn timer or pause state handles the interruption gracefully and allows reconnection; if the host leaves, the match ends cleanly with a clear notification to all peers.
 
@@ -124,11 +124,11 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 #### Game Modes, Platforms & Setup
 - **FR-001**: The application MUST run natively on both iOS and Android devices and adapt its layout to both smartphone and tablet screen sizes (and portrait/landscape orientations on tablets).
 - **FR-002**: The application MUST provide two play modes: **Single-Device (Pass-and-Play)** on one device and **LAN Multiplayer** across 2 to 4 devices on the same local network without requiring internet access.
-- **FR-003**: Both Single-Device and LAN modes MUST allow the host/creator to select between two ruleset versions before starting: **Standard Ludo** and **Custom Prison Ludo**.
+- **FR-003**: Both Single-Device and LAN modes MUST allow the host/creator to select **Standard Ludo**, **African Ludo**, or **Custom Ludo** before starting. Custom Ludo exposes base exit, safe squares, blockades, capture and prison behavior, extra rolls, the third-six penalty, exact finish, win condition, and turn timer. The host applies and shares these options in LAN matches.
 - **FR-004**: A match MUST support 2 to 4 players, assigning each player a unique color (Red, Blue, Yellow, or Green), 4 pawns, a private base, a color-specific start square spaced 13 squares apart on the 52-square main track, and a private 5-square home path leading to the center finish zone.
 - **FR-005**: In Single-Device mode, the creator MUST be able to configure each seat as Human or AI (Easy, Normal, or Hard difficulty) as long as at least one seat is Human.
 
-#### Core Turn, Dice & Movement Rules (Shared Across Both Rulesets)
+#### Core Turn, Dice & Movement Rules (Preset Defaults)
 - **FR-006**: The game MUST use a single 6-sided die producing values 1 through 6 with uniform probability (1/6 each).
 - **FR-007**: Only the active player MAY roll the die, and rolling MUST be disabled during opponent turns, active animations, pending pawn selection, or after game over.
 - **FR-008**: A die value MUST be applied in full to a single legal pawn action (exit, release, or forward move) and MUST NOT be split across multiple pawns or used to move backward.
@@ -143,31 +143,31 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 - **FR-015**: In Standard Ludo, landing on an unprotected main-track square occupied by a single opponent pawn MUST capture that pawn and return it to its own base (progress `-1`), granting the captor one non-cumulative extra roll.
 - **FR-016**: In Standard Ludo, multiple allied pawns sharing an ordinary main-track square MUST be protected against single capture, while still allowing opponent pawns to pass through or land on the square without blocking passage (blockades disabled by default).
 
-#### Custom Prison Ludo Ruleset (`rules-ci.md`)
-- **FR-017**: In Custom Prison Ludo, NO squares on the 52-square main track (including start squares and star squares) MUST be protected from capture.
-- **FR-018**: In Custom Prison Ludo, each player MUST have a visible Prison Camp distinct from their base, displaying captured opponent pawns with their original owner's color.
-- **FR-019**: In Custom Prison Ludo, landing on a main-track square occupied by exactly one opponent pawn MUST capture that pawn into the `PRISONER` state and place it in the capturing player's Prison Camp, granting one non-cumulative extra roll.
-- **FR-020**: In Custom Prison Ludo, two or more allied pawns occupying the same main-track square MUST form a **Blockade** that prevents opponent pawns from landing on, passing through, or capturing any pawn on that square. Blockades MUST dissolve automatically when fewer than 2 allied pawns remain on the square. Blockades apply only on the main track, not in private home paths.
-- **FR-021**: In Custom Prison Ludo, rolling a 6 MUST allow the active player to release one of their `PRISONER` pawns (from any enemy Prison Camp) to the owner's base (progress `-1`), consuming the 6 and granting one non-cumulative extra roll.
-- **FR-022**: In Custom Prison Ludo, exiting from base onto the player's start square MUST be forbidden if an enemy blockade occupies that start square, and MUST capture & imprison an isolated opponent pawn occupying that start square (granting only one extra roll total).
-- **FR-023**: In Custom Prison Ludo, winning MUST NOT require any captures; the first player to move all 4 pawns to `FINISHED` wins even with zero captures.
+#### African Ludo Ruleset (`rules-ci.md`)
+- **FR-017**: In African Ludo, NO squares on the 52-square main track (including start squares and star squares) MUST be protected from capture.
+- **FR-018**: In African Ludo, each player MUST have a visible Prison Camp distinct from their base, displaying captured opponent pawns with their original owner's color.
+- **FR-019**: In African Ludo, landing on a main-track square occupied by exactly one opponent pawn MUST capture that pawn into the `PRISONER` state and place it in the capturing player's Prison Camp, granting one non-cumulative extra roll.
+- **FR-020**: In African Ludo, two or more allied pawns occupying the same main-track square MUST form a **Blockade** that prevents opponent pawns from landing on, passing through, or capturing any pawn on that square. Blockades MUST dissolve automatically when fewer than 2 allied pawns remain on the square. Blockades apply only on the main track, not in private home paths.
+- **FR-021**: In African Ludo, rolling a 6 MUST allow the active player to release one of their `PRISONER` pawns (from any enemy Prison Camp) to the owner's base (progress `-1`), consuming the 6 and granting one non-cumulative extra roll.
+- **FR-022**: In African Ludo, exiting from base onto the player's start square MUST be forbidden if an enemy blockade occupies that start square, and MUST capture & imprison an isolated opponent pawn occupying that start square (granting only one extra roll total).
+- **FR-023**: In African Ludo, winning MUST NOT require any captures; the first player to move all 4 pawns to `FINISHED` wins even with zero captures.
 
 #### LAN Multiplayer
 - **FR-024**: In LAN mode, a host device MUST be able to create a local lobby, broadcast/advertise its presence on the local network, and display a room code / local connection address for manual fallback joining.
 - **FR-025**: In LAN mode, the host device MUST act as the authoritative game engine: generating/validating dice rolls, validating all player move intents, resolving captures/prisons/blockades/victories, and broadcasting synchronized state updates to all connected peers.
 - **FR-026**: LAN clients MUST only send player action intents (roll request, selected pawn/prisoner action, forfeit) and MUST reject out-of-turn or illegal actions locally and on the host.
-- **FR-027**: LAN mode MUST handle temporary peer disconnections by preserving the match state and allowing the disconnected player to rejoin and resynchronize within a configurable grace period; if the grace period expires without reconnection, the player MUST be forfeited and their pawns removed from the board (or if only one active player remains, that player wins). In Custom Prison Ludo, a forfeiting player's Prison Camp MUST remain visible so the owners of any held prisoners can still release them on a 6.
+- **FR-027**: LAN mode MUST handle temporary peer disconnections by preserving the match state and allowing the disconnected player to rejoin and resynchronize within a configurable grace period; if the grace period expires without reconnection, the player MUST be forfeited and their pawns removed from the board (or if only one active player remains, that player wins). In African Ludo, a forfeiting player's Prison Camp MUST remain visible so the owners of any held prisoners can still release them on a 6.
 
 #### Persistence, Animations & Accessibility
 - **FR-028**: Single-Device matches MUST auto-save after each resolved turn/action so players can resume an interrupted game upon reopening the app.
 - **FR-029**: Dice rolls and step-by-step pawn movements MUST animate smoothly without affecting logical game state, and all interactive controls MUST remain locked against duplicate taps during animations.
-- **FR-030**: The UI MUST clearly distinguish pawn states (`BASE`, `TRACK`, `PRISONER`, `HOME_PATH`, `FINISHED`), protected squares (Standard mode), blockades (Custom Prison mode), and prison camp contents on both phone and tablet screens.
+- **FR-030**: The UI MUST clearly distinguish pawn states (`BASE`, `TRACK`, `PRISONER`, `HOME_PATH`, `FINISHED`), protected squares (Standard mode), blockades (African Ludo), and prison camp contents on both phone and tablet screens.
 - **FR-031**: A configurable per-turn timer MUST be enabled by default in LAN mode (configurable by the host) and disabled by default in Single-Device mode (available as an optional setting); when a turn timer expires, the engine MUST apply a deterministic timeout policy (auto-executing if a single legal move exists, otherwise forfeiting the roll/turn).
 
 ### Key Entities
 
-- **Match**: Represents an active or saved game session, including ruleset version (`Standard` or `Custom Prison`), play mode (`Single-Device` or `LAN`), win condition (`Classic` or `Full Ranking`), turn state machine status, current player index, current die value, consecutive-6 counter, turn number, and winner/rankings.
-- **Player**: Represents a participant (Human or AI, local or LAN peer), with unique ID, display name, assigned color, active/finished status, finished pawn count, and (in Custom Prison mode) their Prison Camp.
+- **Match**: Represents an active or saved game session, including the Standard, African, or Custom ruleset and its active options, play mode (`Single-Device` or `LAN`), win condition (`Classic` or `Full Ranking`), turn state machine status, current player index, current die value, consecutive-6 counter, turn number, and winner/rankings.
+- **Player**: Represents a participant (Human or AI, local or LAN peer), with unique ID, display name, assigned color, active/finished status, finished pawn count, and (in African Ludo) their Prison Camp.
 - **Pawn**: Represents one of a player's 4 pieces, with unique ID, owner ID, color, state (`BASE`, `TRACK`, `PRISONER`, `HOME_PATH`, `FINISHED`), relative progress (`-1` to `56`), and optional captivity metadata (captor/prison camp ID).
 - **Board Square**: Represents a position on the 52-square main track (with optional protected/star flag in Standard mode), a player's 5-square private home path, or the center finish zone, tracking occupying pawns and whether a blockade is currently active.
 - **LAN Lobby**: Represents a local network session advertised by a host, containing host identity, room code/address, selected ruleset, connected player roster, and ready/started status.
@@ -176,9 +176,9 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 
 ### Measurable Outcomes
 
-- **SC-001**: Users can launch the app and start a Single-Device pass-and-play match (in either Standard or Custom Prison ruleset) in under 15 seconds.
+- **SC-001**: Users can launch the app and start a Single-Device pass-and-play match (in any of the three modes) in under 15 seconds.
 - **SC-002**: Users on two or more iOS/Android devices on the same local Wi-Fi or hotspot can discover or join a LAN lobby and start playing within 30 seconds, with zero internet connectivity required.
-- **SC-003**: 100% of game rule edge cases defined in `rules.md` (Standard Ludo) and `rules-ci.md` (Custom Prison Ludo)—including 3 consecutive 6s, exact finish, protected squares, imprisonment, prisoner release, and blockades—execute deterministically with zero illegal state transitions.
+- **SC-003**: 100% of game rule edge cases defined in `rules.md` (Standard Ludo) and `rules-ci.md` (African Ludo)—including 3 consecutive 6s, exact finish, protected squares, imprisonment, prisoner release, and blockades—execute deterministically with zero illegal state transitions.
 - **SC-004**: In LAN mode, all connected devices reflect a player's die roll and pawn move within 500ms on a standard local Wi-Fi network, with zero state desynchronization between host and peers across a full match.
 - **SC-005**: The board, bases, prison camps, stacked pawns/blockades, and dice controls render without overlap, clipping, or off-screen overflow across phone screens (from 5-inch phones) and tablet screens (up to 13-inch tablets) in both iOS and Android.
 - **SC-006**: Rapid repeated taps during dice or pawn animations never produce duplicate rolls or double-moves (0% duplicate-action rate).
@@ -189,6 +189,6 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 - **Single-Device Pass-and-Play & AI**: Single-Device mode defaults to local pass-and-play for 2–4 humans, with optional AI seats (Easy, Normal, Hard) so solo users can also play.
 - **LAN Transport Scope**: LAN multiplayer targets devices on the same local Wi-Fi subnet or mobile hotspot using local network discovery with a manual room-code / local IP fallback; internet-based remote matchmaking is out of scope for this release.
 - **LAN Authority**: The host device serves as the authoritative rules engine and state source of truth during a LAN match; if the host permanently disconnects, the match ends gracefully rather than attempting host migration.
-- **Default Win Mode**: Classic immediate-win mode (first player to finish 4 pawns wins) is the default for both rulesets, with Full Ranking mode available as a match setup toggle.
+- **Default Win Mode**: Classic immediate-win mode (first player to finish 4 pawns wins) is the default for all three modes, with Full Ranking mode available as a match setup toggle.
 - **Localization**: The initial UI supports English and French (matching the user prompt and French rule specifications), with clean separation of text strings for future languages.
 - **Orientation Defaults**: Phones default to portrait orientation for ergonomic one-handed/pass-and-play use, while tablets support both portrait and landscape orientations with adaptive side panels.

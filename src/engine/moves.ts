@@ -45,7 +45,8 @@ export function createMatch(params: CreateMatchParams): Match {
   const rules = getRulesetConfig(
     params.rulesetId,
     defaultTimeout,
-    params.thirdSixPenaltyEnabled
+    params.thirdSixPenaltyEnabled,
+    params.customRules,
   );
 
   const players: Player[] = params.players.map((setup, idx) => {
@@ -177,7 +178,7 @@ export function getLegalActions(match: Match): LegalAction[] {
 
   for (const pawn of player.pawns) {
     if (pawn.state === 'BASE') {
-      if (dice === match.rules.exitRoll && !startBlockedByEnemy) {
+      if ((match.rules.exitRoll === null || dice === match.rules.exitRoll) && !startBlockedByEnemy) {
         actions.push({
           type: 'EXIT_BASE',
           pawnId: pawn.id,
@@ -186,8 +187,8 @@ export function getLegalActions(match: Match): LegalAction[] {
       }
     } else if (pawn.state === 'PRISONER') {
       if (
-        match.rules.rulesetId === 'CUSTOM_PRISON' &&
-        dice === match.rules.exitRoll &&
+        match.rules.captureAction === 'IMPRISON_IN_CAMP' &&
+        dice === 6 &&
         pawn.prisonCampOwnerId !== null
       ) {
         actions.push({

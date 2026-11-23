@@ -1,4 +1,4 @@
-import { HOME_PATH_START_PROGRESS } from './rulesets';
+import { HOME_PATH_START_PROGRESS, normalizeRulesetId } from './rulesets';
 import { Match } from './types';
 
 const PROGRESS_VERSION = 2;
@@ -13,6 +13,7 @@ export function deserializeMatch(raw: string): Match {
     throw new Error('Invalid serialized Match payload.');
   }
   const { progressVersion, ...match } = parsed;
+  match.rules.rulesetId = normalizeRulesetId(match.rules.rulesetId);
   match.rules.thirdSixPenaltyEnabled = match.rules.thirdSixPenaltyEnabled === true;
   if (progressVersion === undefined) {
     for (const player of match.players) {

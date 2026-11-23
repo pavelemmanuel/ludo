@@ -1,4 +1,11 @@
+import { normalizeRulesetId } from '../engine/rulesets';
+import type { RulesetId } from '../engine/types';
+
 export type Language = 'fr' | 'en';
+
+export function getRulesetLabel(t: Translations, id: RulesetId | 'CUSTOM_PRISON'): string {
+  return { STANDARD: t.standardRuleset, AFRICAN: t.africanRuleset, CUSTOM: t.customRuleset }[normalizeRulesetId(id)];
+}
 
 export interface Translations {
   appTitle: string;
@@ -13,8 +20,21 @@ export interface Translations {
   rulesetLabel: string;
   standardRuleset: string;
   standardRulesetDesc: string;
-  customPrisonRuleset: string;
-  customPrisonRulesetDesc: string;
+  africanRuleset: string;
+  africanRulesetDesc: string;
+  customRuleset: string;
+  customRulesetDesc: string;
+  customRuleLabels: {
+    exitOnSix: string;
+    safeSquares: string;
+    blockades: string;
+    captures: string;
+    prisons: string;
+    extraRollOnSix: string;
+    extraRollOnCapture: string;
+    extraRollOnFinish: string;
+    exactFinish: string;
+  };
   winModeLabel: string;
   classicWin: string;
   fullRankingWin: string;
@@ -116,8 +136,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     rulesetLabel: 'Version des Règles',
     standardRuleset: 'Ludo Standard (Classique)',
     standardRulesetDesc: '8 cases protégées (étoiles/départs), capture → retour base, sans barrières.',
-    customPrisonRuleset: 'Ludo Personnalisé (Prison & Barrières)',
-    customPrisonRulesetDesc: 'Aucune case protégée, capture → prison adverse, barrières (2+ pions alliés), retour à la base sur un 6.',
+    africanRuleset: 'Ludo africain',
+    africanRulesetDesc: 'Aucune case protégée, capture → prison adverse, barrières (2+ pions alliés), retour à la base sur un 6.',
+    customRuleset: 'Ludo personnalisé',
+    customRulesetDesc: 'Choisissez les règles de votre partie, les relances, la condition de victoire et le chronomètre.',
+    customRuleLabels: {
+      exitOnSix: 'Sortie de la base sur un 6 uniquement',
+      safeSquares: 'Cases protégées (départs et étoiles)',
+      blockades: 'Barrières (2 pions alliés ou plus)',
+      captures: 'Captures',
+      prisons: 'Prisons (libération sur un 6)',
+      extraRollOnSix: 'Relance après un 6',
+      extraRollOnCapture: 'Relance après une capture',
+      extraRollOnFinish: 'Relance après une arrivée',
+      exactFinish: 'Lancer exact pour atteindre le centre',
+    },
     winModeLabel: 'Condition de Fin',
     classicWin: 'Victoire Immédiate (1er à 4 pions)',
     fullRankingWin: 'Classement Complet (1er, 2e, 3e)',
@@ -217,8 +250,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     rulesetLabel: 'Ruleset Version',
     standardRuleset: 'Standard Ludo (Classic)',
     standardRulesetDesc: '8 protected squares (stars/starts), capture returns to base, no blockades.',
-    customPrisonRuleset: 'Custom Prison Ludo (Prisons & Blockades)',
-    customPrisonRulesetDesc: 'Zero protected squares, captures imprison in captor camp, 2+ allied pawns form blockades, roll 6 to release to base.',
+    africanRuleset: 'African Ludo',
+    africanRulesetDesc: 'Zero protected squares, captures imprison in captor camp, 2+ allied pawns form blockades, roll 6 to release to base.',
+    customRuleset: 'Custom Ludo',
+    customRulesetDesc: 'Choose the rules, extra rolls, win condition, and turn timer for your match.',
+    customRuleLabels: {
+      exitOnSix: 'Require a six to leave the base',
+      safeSquares: 'Safe squares (starts and stars)',
+      blockades: 'Blockades (2 or more allied pawns)',
+      captures: 'Captures',
+      prisons: 'Prisons (release on a six)',
+      extraRollOnSix: 'Extra roll after a six',
+      extraRollOnCapture: 'Extra roll after a capture',
+      extraRollOnFinish: 'Extra roll after finishing a pawn',
+      exactFinish: 'Require an exact roll to finish',
+    },
     winModeLabel: 'Win Condition',
     classicWin: 'Immediate Win (First to 4 Pawns)',
     fullRankingWin: 'Full Ranking (1st, 2nd, 3rd)',

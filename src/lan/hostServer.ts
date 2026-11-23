@@ -7,6 +7,7 @@ import {
   rollDice,
 } from '../engine/turn';
 import {
+  CustomRules,
   GameEvent,
   LANLobby,
   Match,
@@ -42,6 +43,7 @@ export class HostServer {
     winMode?: WinMode;
     turnTimeoutSeconds?: number;
     thirdSixPenaltyEnabled?: boolean;
+    customRules?: Partial<CustomRules>;
     roomCode?: string;
     gracePeriodMs?: number;
     rng?: () => number;
@@ -58,6 +60,7 @@ export class HostServer {
       winMode: params.winMode || 'CLASSIC',
       turnTimeoutSeconds: params.turnTimeoutSeconds ?? 30,
       thirdSixPenaltyEnabled: params.thirdSixPenaltyEnabled ?? false,
+      customRules: params.customRules && { ...params.customRules },
       players: [
         {
           id: 'player_host',
@@ -92,6 +95,7 @@ export class HostServer {
     winMode?: WinMode;
     turnTimeoutSeconds?: number;
     thirdSixPenaltyEnabled?: boolean;
+    customRules?: Partial<CustomRules>;
   }): void {
     if (this.lobby.started) return;
     if (settings.rulesetId) this.lobby.rulesetId = settings.rulesetId;
@@ -101,6 +105,9 @@ export class HostServer {
     }
     if (settings.turnTimeoutSeconds !== undefined) {
       this.lobby.turnTimeoutSeconds = settings.turnTimeoutSeconds;
+    }
+    if (settings.customRules) {
+      this.lobby.customRules = { ...this.lobby.customRules, ...settings.customRules };
     }
     sharedDiscovery.advertiseLobby(this.lobby);
     this.broadcast({
@@ -126,6 +133,7 @@ export class HostServer {
       rulesetId: this.lobby.rulesetId,
       winMode: this.lobby.winMode,
       thirdSixPenaltyEnabled: this.lobby.thirdSixPenaltyEnabled,
+      customRules: this.lobby.customRules,
       turnTimeoutSeconds:
         this.lobby.turnTimeoutSeconds > 0 ? this.lobby.turnTimeoutSeconds : null,
       startingPlayerIndex: 0,

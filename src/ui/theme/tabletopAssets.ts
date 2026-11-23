@@ -1,8 +1,8 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { PlayerColor } from '../../engine/types';
-import type { BoardStyle, PawnStyle } from './appearance';
+import type { BoardStyle, ControlStyle, PawnStyle } from './appearance';
 
-export const TABLETOP_BACKDROPS: Record<Exclude<BoardStyle, 'classic'>, ImageSourcePropType> = {
+export const TABLETOP_BACKDROPS: Partial<Record<BoardStyle, ImageSourcePropType>> = {
   coast: require('../../../assets/tabletop/coast-backdrop.jpg'),
   court: require('../../../assets/tabletop/court-backdrop.jpg'),
   arcade: require('../../../assets/tabletop/arcade-backdrop.jpg'),
@@ -13,14 +13,21 @@ export const TABLETOP_BACKDROPS: Record<Exclude<BoardStyle, 'classic'>, ImageSou
 export const COAST_ISLAND = require('../../../assets/tabletop/coast-island.png');
 export const COAST_SLATE = require('../../../assets/tabletop/coast-slate.jpg');
 export const COURT_INLAY = require('../../../assets/tabletop/court-inlay.png');
-export const GARDEN_TURF = require('../../../assets/tabletop/garden-turf.png');
-export const CANDY_ICING = require('../../../assets/tabletop/candy-icing.png');
 
 export const BOARD_BASE_ARTWORK: Partial<Record<BoardStyle, ImageSourcePropType>> = {
   coast: COAST_ISLAND,
   court: COURT_INLAY,
-  garden: GARDEN_TURF,
-  candy: CANDY_ICING,
+  garden: require('../../../assets/tabletop/garden-turf.png'),
+  candy: require('../../../assets/tabletop/candy-icing.png'),
+};
+
+export const PLAYER_CONTROL_ARTWORK: Record<ControlStyle, ImageSourcePropType> = {
+  classic: require('../../../assets/tabletop/classic-player-control.png'),
+  harbor: require('../../../assets/tabletop/harbor-player-control.png'),
+  crest: require('../../../assets/tabletop/crest-player-control.png'),
+  console: require('../../../assets/tabletop/console-player-control.png'),
+  meadow: require('../../../assets/tabletop/meadow-player-control.png'),
+  sugar: require('../../../assets/tabletop/sugar-player-control.png'),
 };
 
 export const PAWN_SPRITES: Partial<Record<PawnStyle, Record<PlayerColor, ImageSourcePropType>>> = {

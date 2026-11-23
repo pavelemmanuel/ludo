@@ -6,7 +6,7 @@
 
 ## Summary
 
-Build a cross-platform mobile Ludo application for **iOS and Android** (phones and tablets) supporting **Single-Device Pass-and-Play** (with optional AI and local auto-save) and **LAN Multiplayer** (local Wi-Fi / hotspot, zero internet), implementing both **Standard Ludo** (`rules.md`) and **Custom Prison Ludo** (`rues-ci.md`). The architecture isolates a pure, deterministic TypeScript rules engine (`src/engine/`) shared across Single-Device play, AI, and an authoritative LAN Host WebSocket/mDNS coordinator, paired with a responsive React Native (Expo) UI that adapts cleanly from 5-inch phones to 13-inch tablets.
+Build a cross-platform mobile Ludo application for **iOS and Android** (phones and tablets) supporting **Single-Device Pass-and-Play** (with optional AI and local auto-save) and **LAN Multiplayer** (local Wi-Fi / hotspot, zero internet), implementing **Standard Ludo** (`rules.md`), **African Ludo** (`rules-ci.md`), and **Custom Ludo**. The architecture isolates a pure, deterministic TypeScript rules engine (`src/engine/`) shared across Single-Device play, AI, and an authoritative LAN Host WebSocket/mDNS coordinator, paired with a responsive React Native (Expo) UI that adapts cleanly from 5-inch phones to 13-inch tablets.
 
 ## Technical Context
 
@@ -27,7 +27,7 @@ Build a cross-platform mobile Ludo application for **iOS and Android** (phones a
 | Principle | Gate Requirement | Status |
 |---|---|---|
 | I. Pure, Deterministic Rules Engine | `src/engine/` has zero UI/network imports; UI never mutates pawn/prison state directly | PASS |
-| II. Dual-Ruleset Parity & Configurability | Single `RulesetConfig` drives both `STANDARD` and `CUSTOM_PRISON` in both play modes | PASS |
+| II. Ruleset Parity & Configurability | Single `RulesetConfig` drives `STANDARD`, `AFRICAN`, and `CUSTOM` in both play modes | PASS |
 | III. Cross-Platform & Adaptive Phone/Tablet UX | Shared iOS/Android UI with `phone-portrait`, `tablet-portrait`, and `tablet-landscape` layouts | PASS |
 | IV. Authoritative State & Offline-First Multiplayer | Local auto-save for Single-Device; host-authoritative LAN over Wi-Fi/hotspot with intent-only clients | PASS |
 | V. Test-First Rules & Sync Verification | Headless Vitest suite covers all rules, edge cases, AI, and LAN state sync before UI integration | PASS |
@@ -56,7 +56,7 @@ specs/001-mobile-ludo-game/
 src/
 ├── engine/              # Pure, headless TypeScript rules engine (zero UI/RN imports)
 │   ├── types.ts         # Match, Player, Pawn, RulesetConfig, LegalAction, GameEvent
-│   ├── rulesets.ts      # STANDARD and CUSTOM_PRISON preset configs & board constants
+│   ├── rulesets.ts      # STANDARD and AFRICAN preset configs & board constants
 │   ├── moves.ts         # Legal action calculation, blockades, exact finish
 │   ├── turn.ts          # Dice roll, 3-sixes penalty, captures, imprisonment, victory
 │   ├── ai.ts            # Easy / Normal / Hard AI move selection
@@ -75,7 +75,7 @@ src/
     ├── components/
     │   ├── LudoBoard.tsx        # 52-track, home paths, center, star/safe squares, blockades
     │   ├── PawnToken.tsx        # Animated pawn + stacked count badge + shape/icon marker
-    │   ├── PrisonCamp.tsx       # Custom Prison captor camp display & prisoner selection
+    │   ├── PrisonCamp.tsx       # African Ludo captor camp display & prisoner selection
     │   ├── DiceControl.tsx      # Animated die + animation input lock
     │   └── PlayerPanel.tsx      # Turn indicator, timer, finished/forfeit status
     └── screens/
@@ -87,7 +87,7 @@ src/
 tests/
 ├── engine/
 │   ├── standardRules.test.ts    # All rules.md & EDGE-001..020 scenarios
-│   ├── customPrison.test.ts     # All rues-ci.md scenarios (imprison, release, blockades)
+│   ├── africanRules.test.ts     # All rules-ci.md scenarios (imprison, release, blockades)
 │   ├── ai.test.ts               # Easy/Normal/Hard AI legality & no-lookahead
 │   └── timeoutForfeit.test.ts   # Turn timer & forfeit camp preservation
 └── lan/

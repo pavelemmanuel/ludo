@@ -6,7 +6,7 @@ describe('Turn Timeout & Forfeit Rules (FR-027, FR-031)', () => {
   it('FR-027: forfeiting a player removes their pawns from board while keeping their Prison Camp active for prisoner release', () => {
     const match = createMatch({
       playMode: 'LAN',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },

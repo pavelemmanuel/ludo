@@ -218,7 +218,7 @@ export function PawnArtwork({ color, size, style }: {
         </SvgLinearGradient>
       </Defs>
 
-      {style === 'sculpted' && (
+      {style !== 'original' && (
         <>
           <Ellipse cx={50} cy={117} rx={43} ry={6} fill="#000000" opacity={0.3} />
 

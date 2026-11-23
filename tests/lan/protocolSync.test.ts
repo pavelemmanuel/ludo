@@ -4,10 +4,36 @@ import { PeerClient } from '../../src/lan/peerClient';
 import { HostToClientMessage } from '../../src/lan/protocol';
 
 describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
+  it('shares customized settings in the lobby and applies them to the authoritative match', () => {
+    const host = new HostServer({
+      hostName: 'Host', rulesetId: 'CUSTOM', winMode: 'FULL_RANKING', turnTimeoutSeconds: 0,
+      customRules: { safeSquaresEnabled: false, exitRoll: null }, roomCode: 'CSTM',
+    });
+    const peer = new PeerClient({ clientId: 'guest', roomCode: 'CSTM', directHost: host });
+    const messages: HostToClientMessage[] = [];
+    peer.onMessage((msg) => messages.push(msg));
+
+    try {
+      peer.joinLobby('Guest');
+      const customRules = { safeSquaresEnabled: false, exitRoll: null, captureAction: 'IMPRISON_IN_CAMP' } as const;
+      host.updateLobbySettings({ customRules: { captureAction: customRules.captureAction }, thirdSixPenaltyEnabled: true });
+      expect(messages.at(-1)).toMatchObject({ type: 'LOBBY_STATE', lobby: { customRules } });
+      host.startMatch();
+      expect(messages.at(-1)).toMatchObject({
+        type: 'MATCH_STATE', match: { winMode: 'FULL_RANKING', rules: {
+          rulesetId: 'CUSTOM', ...customRules, thirdSixPenaltyEnabled: true, turnTimeoutSeconds: null,
+        } },
+      });
+    } finally {
+      peer.disconnect();
+      host.close();
+    }
+  });
+
   it('synchronizes lobby joins, authoritative dice rolls, pawn moves, and rejects out-of-turn intents', () => {
     const host = new HostServer({
       hostName: 'HostTablet',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       roomCode: 'LUDO',
       rng: () => 6,
     });
@@ -88,7 +114,7 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
     vi.useFakeTimers();
     const host = new HostServer({
       hostName: 'Host',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       roomCode: 'PRIS',
       gracePeriodMs: 5000,
     });

@@ -9,15 +9,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS } from '../../engine/rulesets';
+import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS, RULESET_IDS } from '../../engine/rulesets';
 import {
   CreateMatchParams,
+  CustomRules,
   PlayerSetup,
   PlayerType,
   RulesetId,
   WinMode,
 } from '../../engine/types';
-import { Translations } from '../../i18n/translations';
+import { getRulesetLabel, Translations } from '../../i18n/translations';
+import { CustomRulesSettings } from '../components/CustomRulesSettings';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
@@ -41,6 +43,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   onStartMatch,
 }) => {
   const [rulesetId, setRulesetId] = useState<RulesetId>('STANDARD');
+  const [customRules, setCustomRules] = useState<Partial<CustomRules>>({});
   const [winMode, setWinMode] = useState<WinMode>('CLASSIC');
   const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
   const [turnTimeoutSeconds, setTurnTimeoutSeconds] = useState<number | null>(
@@ -171,28 +174,19 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
           <View style={styles.cardstockSheet}>
             <Text style={styles.sectionTitle}>{t.rulesetLabel}</Text>
             <View style={styles.optionsCol}>
-              {(
-                [
-                  {
-                    id: 'STANDARD' as RulesetId,
-                    title: t.standardRuleset,
-                    desc: t.standardRulesetDesc,
-                  },
-                  {
-                    id: 'CUSTOM_PRISON' as RulesetId,
-                    title: t.customPrisonRuleset,
-                    desc: t.customPrisonRulesetDesc,
-                  },
-                ] as const
-              ).map((opt) => {
-                const active = rulesetId === opt.id;
+              {RULESET_IDS.map((id) => {
+                const active = rulesetId === id;
+                const description = { STANDARD: t.standardRulesetDesc, AFRICAN: t.africanRulesetDesc, CUSTOM: t.customRulesetDesc }[id];
                 return (
                   <Pressable
-                    key={opt.id}
+                    key={id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={getRulesetLabel(t, id)}
+                    accessibilityState={{ checked: active }}
                     onPress={() => {
                       feedback.triggerHaptic('light');
                       feedback.playSfx('ui_card_toggle');
-                      setRulesetId(opt.id);
+                      setRulesetId(id);
                     }}
                     style={[
                       styles.rulesetOption,
@@ -201,9 +195,9 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                   >
                     <Text style={styles.rulesetOptionTitle}>
                       {active ? '◉ ' : '○ '}
-                      {opt.title}
+                      {getRulesetLabel(t, id)}
                     </Text>
-                    <Text style={styles.rulesetOptionDesc}>{opt.desc}</Text>
+                    <Text style={styles.rulesetOptionDesc}>{description}</Text>
                   </Pressable>
                 );
               })}
@@ -212,6 +206,9 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
 
           {/* Win Mode & Timer Cardstock Sheet */}
           <View style={styles.cardstockSheet}>
+            {rulesetId === 'CUSTOM' && (
+              <CustomRulesSettings t={t} value={customRules} onChange={(changes) => setCustomRules((rules) => ({ ...rules, ...changes }))} />
+            )}
             <Text style={styles.sectionTitle}>{t.winModeLabel}</Text>
             <View style={styles.rowBtns}>
               {(['CLASSIC', 'FULL_RANKING'] as const).map((wm) => {
@@ -351,6 +348,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                 winMode,
                 turnTimeoutSeconds,
                 thirdSixPenaltyEnabled,
+                customRules: rulesetId === 'CUSTOM' ? customRules : undefined,
                 players,
               })
             }

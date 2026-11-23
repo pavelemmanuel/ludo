@@ -24,6 +24,7 @@ interface BoardTheme {
   alternateTrack: string;
   line: string;
   star: string;
+  homeTray?: true;
   colors: Record<PlayerColor, string>;
   controls: ControlStyle;
   pawn: PawnStyle;
@@ -67,14 +68,14 @@ export const BOARD_THEMES: Record<BoardStyle, BoardTheme> = {
   garden: {
     backdrop: ['#2C93C2', '#165998', '#10447D'],
     frame: '#85C44D', rim: '#9AD867', surface: '#73AA46',
-    track: '#FCFFF5', alternateTrack: '#EDF6E8', line: '#72925C', star: '#285D3C',
+    track: '#FCFFF5', alternateTrack: '#EDF6E8', line: '#72925C', star: '#285D3C', homeTray: true,
     colors: { RED: '#F64F4C', GREEN: '#27C863', YELLOW: '#F6C835', BLUE: '#299AE5' },
     controls: 'meadow', pawn: 'sprout',
   },
   candy: {
     backdrop: ['#783720', '#61281E', '#401D18'],
     frame: '#E99F93', rim: '#FFD4C9', surface: '#FFEBDF',
-    track: '#FFF9F4', alternateTrack: '#FFF1E9', line: '#B67D70', star: '#8D4334',
+    track: '#FFF9F4', alternateTrack: '#FFF1E9', line: '#B67D70', star: '#8D4334', homeTray: true,
     colors: { RED: '#EF3C4E', GREEN: '#20BE68', YELLOW: '#F9CA24', BLUE: '#3F99E7' },
     controls: 'sugar', pawn: 'jelly',
   },

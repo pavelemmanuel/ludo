@@ -1,4 +1,4 @@
-# Règlement technique — Ludo personnalisé
+# Règlement technique — Ludo africain
 
 **Version :** 1.0  
 **Base :** Ludo classique à un dé  
@@ -202,7 +202,7 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
 
 ```json
 {
-  "mode": "CUSTOM_PRISON_LUDO",
+  "mode": "AFRICAN_LUDO",
   "playersMin": 2,
   "playersMax": 4,
   "pawnsPerPlayer": 4,
@@ -263,4 +263,4 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
 
 ---
 
-**Fin du règlement — Ludo personnalisé, version 1.0.**
+**Fin du règlement — Ludo africain, version 1.0.**

@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, {
@@ -20,7 +21,7 @@ import {
 import { LegalAction, Match, Pawn, PlayerColor } from '../../engine/types';
 import { BOARD_THEMES } from '../theme/appearance';
 import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
-import { COAST_ISLAND, COAST_SLATE, COURT_INLAY, getBoardPawnMetrics } from '../theme/tabletopAssets';
+import { BOARD_BASE_ARTWORK, COAST_SLATE, getBoardPawnMetrics } from '../theme/tabletopAssets';
 import { PLAYER_PALETTES } from '../theme/tokens';
 import { PawnToken } from './PawnToken';
 import { getPawnHopKeyframes } from './pawnHop';
@@ -72,6 +73,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   const isCoast = board === 'coast';
   const isCourt = board === 'court';
   const isArcade = board === 'arcade';
+  const isGarden = board === 'garden';
+  const hasOpenCorners = isCoast || isGarden;
+  const baseArtwork = BOARD_BASE_ARTWORK[board];
   const framePadding = 8;
   const innerBoardSize = Math.max(220, boardSize - framePadding * 2);
   const cellSize = innerBoardSize / 15;
@@ -229,8 +233,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   ) => {
     const palette = PLAYER_PALETTES[color];
     const boxSize = cellSize * 6;
-    const innerMargin = cellSize * (isCoast ? 0.09 : isCourt ? 0.57 : 0.8);
+    const innerMargin = cellSize * (isCoast ? 0.09 : theme.homeTray ? 0.18 : isCourt ? 0.57 : 0.8);
     const innerCardSize = boxSize - innerMargin * 2;
+    const trayInset = innerCardSize * 0.15;
     const socketSize = cellSize * 1.35;
 
     return (
@@ -243,8 +248,8 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             left: startCol * cellSize,
             width: boxSize,
             height: boxSize,
-            backgroundColor: isCoast ? 'transparent' : theme.colors[color],
-            borderColor: isCoast ? 'transparent' : theme.line,
+            backgroundColor: isCoast || theme.homeTray ? 'transparent' : theme.colors[color],
+            borderColor: isCoast || theme.homeTray ? 'transparent' : theme.line,
           },
         ]}
       >
@@ -258,16 +263,31 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               height: innerCardSize,
               borderRadius: Math.round(innerCardSize * (isArcade ? 0.04 : 0.19)),
               backgroundColor: isCoast ? 'transparent' : isCourt ? palette.softTint : '#FFFFFF',
-              ...(isCoast && styles.islandInset),
+              ...((isCoast || theme.homeTray) && styles.islandInset),
             },
           ]}
         >
-          {(isCoast || isCourt) && (
+          {baseArtwork && (
             <Image
-              source={isCoast ? COAST_ISLAND : COURT_INLAY}
+              source={baseArtwork}
+              accessible={false}
               style={styles.basePainting}
               resizeMode="stretch"
               fadeDuration={0}
+            />
+          )}
+          {theme.homeTray && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={[palette.light, theme.colors[color]]}
+              style={[styles.trayInlay, {
+                top: trayInset,
+                left: trayInset,
+                right: trayInset,
+                bottom: trayInset,
+                borderColor: palette.dark,
+                borderRadius: innerCardSize * 0.12,
+              }]}
             />
           )}
           {BASE_SLOT_COORDS[color].map(([row, col], idx) => (
@@ -279,9 +299,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                   width: socketSize,
                   height: isCoast ? socketSize * 0.64 : socketSize,
                   borderRadius: socketSize / 2,
-                  borderColor: isCoast ? palette.dark : theme.colors[color],
-                  backgroundColor: isCoast || isArcade ? theme.colors[color] : isCourt ? palette.softTint : '#FFFFFF',
-                  borderWidth: isArcade ? 1 : Math.max(2, cellSize * 0.08),
+                  borderColor: isCoast || theme.homeTray ? palette.dark : theme.colors[color],
+                  backgroundColor: theme.homeTray ? `${palette.dark}B3` : isCoast || isArcade ? theme.colors[color] : isCourt ? palette.softTint : '#FFFFFF',
+                  borderWidth: isArcade || theme.homeTray ? 1 : Math.max(2, cellSize * 0.08),
                   top: (row - startRow + 0.5) * cellSize - innerMargin - socketSize * (isCoast ? 0.32 : 0.5),
                   left: (col - startCol + 0.5) * cellSize - innerMargin - socketSize / 2,
                 },
@@ -315,7 +335,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           padding: framePadding,
           transform: [{ translateX: shakeX }, { translateY: shakeY }],
         },
-        isCoast && styles.openWaterFrame,
+        hasOpenCorners && styles.openWaterFrame,
       ]}
     >
       <View
@@ -330,12 +350,12 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             borderColor: theme.line,
             borderRadius: isArcade ? 3 : 18,
           },
-          isCoast && styles.openWaterSurface,
+          hasOpenCorners && styles.openWaterSurface,
         ]}
       >
         <View
           pointerEvents="box-none"
-          style={[styles.boardArtwork, { borderRadius: isArcade ? 2 : 17 }, isCoast && styles.openWaterArtwork]}
+          style={[styles.boardArtwork, { borderRadius: isArcade ? 2 : 17 }, hasOpenCorners && styles.openWaterArtwork]}
         >
           {isCoast && (
             <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
@@ -343,6 +363,20 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               <View style={[styles.jetty, { left: cellSize * 6, top: 4, height: innerBoardSize, width: cellSize * 3 }]} />
               <Image source={COAST_SLATE} fadeDuration={0} style={[styles.jetty, { top: cellSize * 6, width: innerBoardSize, height: cellSize * 3 }]} />
               <Image source={COAST_SLATE} fadeDuration={0} style={[styles.jetty, { left: cellSize * 6, height: innerBoardSize, width: cellSize * 3 }]} />
+            </View>
+          )}
+          {isGarden && (
+            <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+              <View style={[styles.gardenTrack, {
+                top: cellSize * 5.77, left: -cellSize * 0.23,
+                width: cellSize * 15.46, height: cellSize * 3.46,
+                backgroundColor: theme.surface, borderColor: theme.rim,
+              }]} />
+              <View style={[styles.gardenTrack, {
+                left: cellSize * 5.77, top: -cellSize * 0.23,
+                width: cellSize * 3.46, height: cellSize * 15.46,
+                backgroundColor: theme.surface, borderColor: theme.rim,
+              }]} />
             </View>
           )}
 
@@ -587,9 +621,11 @@ const styles = StyleSheet.create({
   boardArtwork: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
   openWaterArtwork: { overflow: 'visible' },
   jetty: { position: 'absolute', backgroundColor: '#234956', borderRadius: 4 },
+  gardenTrack: { position: 'absolute', borderWidth: 2, borderRadius: 8 },
   tileInlay: { position: 'absolute', top: 2, right: 2, bottom: 2, left: 2, borderRadius: 3 },
   basePainting: { position: 'absolute', width: '100%', height: '100%' },
-  islandInset: { borderRadius: 0, shadowOpacity: 0, elevation: 0 },
+  islandInset: { borderRadius: 0, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0 },
+  trayInlay: { position: 'absolute', borderWidth: 1.5 },
   innerBoardSurface: {
     position: 'relative',
     backgroundColor: '#FFFFFF',

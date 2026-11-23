@@ -34,12 +34,12 @@ The engine is a pure TypeScript module. Every state-mutating function returns a 
    - If `consecutiveSixes === 3`: cancels 3rd 6, emits `DICE_ROLLED(cancelledByThirdSix: true)` + `TURN_ENDED`, advances to next active player.
    - Otherwise computes `getLegalActions(match)`; if 0 legal actions, resolves turn (grants extra roll if `value === 6`, else advances to next player).
 3. `getLegalActions(match: Match): LegalAction[]`
-   - Evaluates `EXIT_BASE`, `RELEASE_PRISONER` (Custom Prison only), and `MOVE_PAWN` against `RulesetConfig` (blockades, start-square blockades, exact finish).
+   - Evaluates `EXIT_BASE`, `RELEASE_PRISONER` (when prisons are enabled), and `MOVE_PAWN` against `RulesetConfig` (blockades, start-square blockades, exact finish).
 4. `executeAction(match: Match, playerId: string, action: LegalAction): { match: Match; events: GameEvent[] }`
    - Validates `match.status === 'SELECT_PAWN'`, `playerId === currentPlayer.id`, and `action` is in `getLegalActions(match)`.
    - Atomically updates pawn state/progress, resolves captures (`BASE` vs. `PRISONER`), checks immediate victory (`4` finished pawns), and grants at most **one** extra roll (`SIX`, `CAPTURE`, or `FINISH`) if match is not over.
 5. `forfeitPlayer(match: Match, playerId: string): { match: Match; events: GameEvent[] }`
-   - Marks player `forfeited = true`, removes their non-finished pawns from the board, preserves their Prison Camp in `CUSTOM_PRISON` mode, and checks if only 1 active player remains (immediate win).
+   - Marks player `forfeited = true`, removes their non-finished pawns from the board, preserves their Prison Camp when prisons are enabled, and checks if only 1 active player remains (immediate win).
 6. `handleTurnTimeout(match: Match): { match: Match; events: GameEvent[] }`
    - Deterministic timeout policy: if waiting to roll, forfeits turn to next player; if waiting to select a pawn with 1 legal action, auto-executes it; otherwise forfeits roll/turn.
 7. `chooseAIAction(match: Match, legalActions: LegalAction[], difficulty: 'AI_EASY' | 'AI_NORMAL' | 'AI_HARD'): LegalAction`

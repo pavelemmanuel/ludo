@@ -11,7 +11,7 @@ import {
 } from '../../src/engine/rulesets';
 import { executeAction, rollDice } from '../../src/engine/turn';
 
-describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
+describe('African Ludo Ruleset (rules-ci.md)', () => {
   it.each([
     { color: 'RED', opponent: 'GREEN', pivot: [7, 0], entry: [7, 1] },
     { color: 'GREEN', opponent: 'YELLOW', pivot: [0, 7], entry: [1, 7] },
@@ -20,7 +20,7 @@ describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
   ] as const)('$color turns directly into its home lane', ({ color, opponent, pivot, entry }) => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color, type: 'HUMAN' },
@@ -58,7 +58,7 @@ describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
   it('R-03, R-08..09, R-16: no squares are protected (including start and star squares) and capture imprisons in captor camp', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },
@@ -87,7 +87,7 @@ describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
   it('R-13..17: two allied pawns form a blockade that blocks enemy passage, landing, exit, and release, and dissolves when 1 leaves', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },
@@ -133,7 +133,7 @@ describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
   it('R-18..22: a six releases a prisoner to base and a later six lets it exit and capture', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },
@@ -178,7 +178,7 @@ describe('Custom Prison Ludo Ruleset (rues-ci.md)', () => {
   it('R-11 & R-31: player wins with 4 finished pawns even with 0 captures', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId: 'CUSTOM_PRISON',
+      rulesetId: 'AFRICAN',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },

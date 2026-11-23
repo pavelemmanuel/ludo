@@ -61,13 +61,13 @@ Captures are the emotional peak of Ludo—they need crisp impact without slowing
    - **Haptic:** `ImpactFeedbackStyle.Heavy`.
 3. **Defender Knockback (`140–420ms`):**
    - **Standard Rules:** Captured peg pops upward (`-24px`), spins (`rotateZ: 0 → 180°`), shrinks (`1.0 → 0.4`), and fades as it returns to its Home Yard socket (where it settles with a `0.5 → 1.0` spring).
-   - **Custom Prison Rules:** Transitions directly into the **Prison Capture** arc below.
+   - **African Ludo Rules:** Transitions directly into the **Prison Capture** arc below.
 
 ---
 
 ## 4. Prison Transitions (`PrisonCamp`)
 
-In Custom Prison mode, captures and rescues should visibly connect the board to the recessed `PrisonCamp` alcoves.
+In African Ludo, captures and rescues should visibly connect the board to the recessed `PrisonCamp` alcoves.
 
 ### A. Capture into Prison (`~360ms`)
 1. **Flight to Alcove:** Captured peg lifts off the board (`scale: 1.15`), arcs toward the captor's `PrisonCamp`, and shrinks to socket scale (`0.78`).

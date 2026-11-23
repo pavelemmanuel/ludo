@@ -38,7 +38,7 @@ description: "Actionable, dependency-ordered task list for Mobile Ludo Game (Sin
 **⚠️ CRITICAL**: No user story implementation can begin until this phase is complete.
 
 - [X] T005 Define core enumerations and interfaces (`RulesetConfig`, `Match`, `Player`, `Pawn`, `LegalAction`, `GameEvent`, `LANLobby`) in `src/engine/types.ts` citing `data-model.md` (`Match.players`, `Match.currentPlayerIndex`, `Match.diceValue`, `Match.consecutiveSixes`, `Match.turnNumber`, `Player.name`, `Player.color`, `Player.pawns`, `Pawn.state`, `Pawn.progress`, `Pawn.prisonCampOwnerId`, `RulesetConfig.*`, `LANLobby.roomCode`, `LANLobby.players`, `LANLobby.turnTimeoutSeconds`)
-- [X] T006 [P] Define `STANDARD_RULESET` and `CUSTOM_PRISON_RULESET` presets, color start offsets (`RED: 0`, `GREEN: 13`, `YELLOW: 26`, `BLUE: 39`), and protected star/start indices in `src/engine/rulesets.ts` citing `data-model.md` (`RulesetConfig.*`)
+- [X] T006 [P] Define `STANDARD_RULESET` and `AFRICAN_RULESET` presets, color start offsets (`RED: 0`, `GREEN: 13`, `YELLOW: 26`, `BLUE: 39`), and protected star/start indices in `src/engine/rulesets.ts` citing `data-model.md` (`RulesetConfig.*`)
 - [X] T007 [P] Create EN and FR translation dictionaries (`home`, `setup`, `lobby`, `game`, `rules`, `errors`) in `src/i18n/translations.ts`
 - [X] T008 [P] Create responsive theme tokens, player color palettes, and phone/tablet breakpoint helpers (`phone-portrait`, `tablet-portrait`, `tablet-landscape`) in `src/ui/theme/tokens.ts`
 
@@ -73,26 +73,26 @@ description: "Actionable, dependency-ordered task list for Mobile Ludo Game (Sin
 
 ---
 
-## Phase 4: User Story 2 - Custom Prison Ludo Ruleset (Priority: P2)
+## Phase 4: User Story 2 - African Ludo Ruleset (Priority: P2)
 
-**Goal**: Support the Custom Prison Ludo variant (`rues-ci.md`) across Single-Device and LAN setup: unprotected main track, imprisonment in captor's Prison Camp, 2-pawn main-track blockades, prisoner release on 6, and 0-capture win.
+**Goal**: Support the African Ludo variant (`rules-ci.md`) across Single-Device and LAN setup: unprotected main track, imprisonment in captor's Prison Camp, 2-pawn main-track blockades, prisoner release on 6, and 0-capture win.
 
-**Independent Test**: Run `tests/engine/customPrison.test.ts` and play a Custom Prison Ludo match verifying imprisonment on start/star squares, blockade blocking/dissolution, prisoner release, and victory with 0 captures.
+**Independent Test**: Run `tests/engine/africanRules.test.ts` and play an African Ludo match verifying imprisonment on start/star squares, blockade blocking/dissolution, prisoner release, and victory with 0 captures.
 
 ### Tests for User Story 2
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [X] T018 [P] [US2] Write headless unit tests for Custom Prison Ludo (no protected squares, imprisonment in captor camp, `RELEASE_PRISONER` on 6, release to base, exit blocked by enemy blockade, exit capturing isolated enemy with single extra roll, 2-pawn blockade blocking & dissolution, 0-capture win) in `tests/engine/customPrison.test.ts`
+- [X] T018 [P] [US2] Write headless unit tests for African Ludo (no protected squares, imprisonment in captor camp, `RELEASE_PRISONER` on 6, release to base, exit blocked by enemy blockade, exit capturing isolated enemy with single extra roll, 2-pawn blockade blocking & dissolution, 0-capture win) in `tests/engine/africanRules.test.ts`
 
 ### Implementation for User Story 2
 
 - [X] T019 [US2] Extend `getLegalActions` in `src/engine/moves.ts` to compute `RELEASE_PRISONER` actions and enforce main-track `blockadesEnabled` rules (blocking passage, landing, and start-square exit) citing `data-model.md` (`Pawn.state`, `Pawn.prisonCampOwnerId`, `RulesetConfig.blockadesEnabled`)
 - [X] T020 [US2] Extend `executeAction` in `src/engine/turn.ts` to handle `IMPRISON_IN_CAMP` captures, `RELEASE_PRISONER` transitions (`PRISONER` → `BASE` at `progress: -1`, clearing `prisonCampOwnerId`), and `BLOCKADE_FORMED`/`BLOCKADE_DISSOLVED` events citing `data-model.md` (`Pawn.prisonCampOwnerId`, `RulesetConfig.captureAction`)
 - [X] T021 [P] [US2] Build `PrisonCamp` UI component displaying captured opponent pawns with owner color/markers and tap-to-release selection on a 6 in `src/ui/components/PrisonCamp.tsx`
-- [X] T022 [US2] Update `LudoBoard.tsx`, `MatchSetupScreen.tsx`, and `GameScreen.tsx` to allow selecting `CUSTOM_PRISON`, render active blockade indicators on main-track squares, and integrate `PrisonCamp` panels
+- [X] T022 [US2] Update `LudoBoard.tsx`, `MatchSetupScreen.tsx`, and `GameScreen.tsx` to allow selecting `AFRICAN`, render active blockade indicators on main-track squares, and integrate `PrisonCamp` panels
 
-**Checkpoint**: Both Standard Ludo and Custom Prison Ludo are playable and independently verified.
+**Checkpoint**: Both Standard Ludo and African Ludo are playable and independently verified.
 
 ---
 
@@ -110,7 +110,7 @@ description: "Actionable, dependency-ordered task list for Mobile Ludo Game (Sin
 
 ### Implementation for User Story 3
 
-- [X] T024 [US3] Implement `forfeitPlayer` (removing forfeited player's pawns while keeping their Prison Camp visible in `CUSTOM_PRISON`) and `handleTurnTimeout` in `src/engine/turn.ts`
+- [X] T024 [US3] Implement `forfeitPlayer` (removing forfeited player's pawns while keeping their Prison Camp visible in `AFRICAN`) and `handleTurnTimeout` in `src/engine/turn.ts`
 - [X] T025 [P] [US3] Implement LAN message schemas, serialization, and validation helpers (`contracts/lan-protocol.md`) in `src/lan/protocol.ts` citing `data-model.md` (`LANLobby.roomCode`, `LANLobby.players`, `LANLobby.turnTimeoutSeconds`)
 - [X] T026 [P] [US3] Implement mDNS/Zeroconf service advertisement/browsing (`_ludo-lan._tcp`) and local IPv4 discovery helper in `src/lan/discovery.ts`
 - [X] T027 [US3] Implement `HostServer` (authoritative WebSocket/TCP server validating client intents via `src/engine/`, managing turn timers and disconnect grace periods, broadcasting `MATCH_STATE`) in `src/lan/hostServer.ts`
@@ -166,7 +166,7 @@ description: "Actionable, dependency-ordered task list for Mobile Ludo Game (Sin
 
 **Purpose**: Final validation, edge-case hardening, and documentation alignment.
 
-- [X] T040 [P] Add in-app Rules Guide modal/screen summarizing Standard Ludo (`rules.md`) and Custom Prison Ludo (`rues-ci.md`) in `src/ui/screens/RulesScreen.tsx`
+- [X] T040 [P] Add in-app Rules Guide modal/screen summarizing Standard Ludo (`rules.md`) and African Ludo (`rules-ci.md`) in `src/ui/screens/RulesScreen.tsx`
 - [X] T041 Run full headless test suite (`npm test`) and TypeScript typecheck across `src/` and `tests/`
 - [X] T042 Execute end-to-end validation scenarios in [quickstart.md](file:///home/pavel/luma/ludo/specs/001-mobile-ludo-game/quickstart.md) on phone and tablet viewports
 
@@ -179,7 +179,7 @@ description: "Actionable, dependency-ordered task list for Mobile Ludo Game (Sin
 - **Phase 1 (Setup)**: Starts immediately.
 - **Phase 2 (Foundational)**: Depends on Phase 1 — **BLOCKS** all user stories.
 - **Phase 3 (US1 - MVP)**: Depends on Phase 2.
-- **Phase 4 (US2 - Custom Prison)**: Depends on Phase 3 (extends `moves.ts`, `turn.ts`, `LudoBoard.tsx`, `GameScreen.tsx`).
+- **Phase 4 (US2 - African Ludo)**: Depends on Phase 3 (extends `moves.ts`, `turn.ts`, `LudoBoard.tsx`, `GameScreen.tsx`).
 - **Phase 5 (US3 - LAN Multiplayer)**: Depends on Phase 3 (and integrates US2 prison camp preservation on forfeit).
 - **Phase 6 (US4 - Phone/Tablet UX)**: Depends on Phase 3 & Phase 4 (polishes board, prison camps, and stacked pawns).
 - **Phase 7 (US5 - AI & Persistence)**: Depends on Phase 3 (and supports US2 rules in AI heuristics & serialization).
@@ -216,6 +216,6 @@ Parallel UI components:
 ### Incremental Delivery
 
 1. **MVP**: Setup + Foundational + US1 (Single-Device Standard Ludo).
-2. **Ruleset Expansion**: Add US2 (Custom Prison Ludo).
+2. **Ruleset Expansion**: Add US2 (African Ludo).
 3. **Multi-Device**: Add US3 (LAN Multiplayer over Wi-Fi/hotspot).
 4. **Adaptive Polish & Solo Play**: Add US4 (Tablet/Phone responsive layouts + accessibility) and US5 (AI + Auto-Save/Resume).

@@ -4,7 +4,6 @@ declare global {
   interface Window {
     LudoNative?: {
       getLocalIp?: () => string;
-      setMatchActive?: (active: boolean) => void;
     };
   }
 }

@@ -10,14 +10,23 @@ interface ThirdSixSettingProps {
 }
 
 export function ThirdSixSetting({ t, enabled, onChange }: ThirdSixSettingProps) {
+  return <RuleSwitch label={t.thirdSixPenaltyLabel} description={t.thirdSixPenaltyDescription} enabled={enabled} onChange={onChange} />;
+}
+
+export function RuleSwitch({ label, description, enabled, onChange }: {
+  label: string;
+  description?: string;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
   return (
     <View style={styles.row}>
       <View style={styles.copy}>
-        <Text style={styles.label}>{t.thirdSixPenaltyLabel}</Text>
-        <Text style={styles.description}>{t.thirdSixPenaltyDescription}</Text>
+        <Text style={styles.label}>{label}</Text>
+        {description && <Text style={styles.description}>{description}</Text>}
       </View>
       <Switch
-        aria-label={t.thirdSixPenaltyLabel}
+        accessibilityLabel={label}
         value={enabled}
         onValueChange={onChange}
         trackColor={{ false: THEME.textMuted, true: THEME.headerBlueDark }}

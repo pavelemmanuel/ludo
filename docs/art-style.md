@@ -91,6 +91,6 @@ Each player color needs 4 tokens for 3D-shaded SVG rendering:
 ## 4. Screen Cohesion Plan
 
 1. **HomeScreen:** Full emerald-felt tabletop backdrop, custom illustrated **LUDO** wooden/brass title crest with two resting sculpted pawns and a die, chunky 3D-lipped **Play Local**, **LAN Multiplayer**, and **Rules** buttons.
-2. **MatchSetupScreen & LanLobbyScreen:** Cream cardstock sheets pinned onto the felt tabletop, tactile segmented controls for player count / AI / custom prison rules, color-enamel player chips.
+2. **MatchSetupScreen & LanLobbyScreen:** Cream cardstock sheets pinned onto the felt tabletop, tactile segmented controls for player count / AI / African Ludo rules, color-enamel player chips.
 3. **GameScreen:** Uncluttered felt table framing the walnut-trimmed board, compact player plaques in corners, tactile die dock, and clean modal/drawer overlays in matching cream/walnut style.
 4. **RulesScreen:** Styled like a printed designer rulebook booklet (cream paper, clear section dividers, mini SVG diagram icons).

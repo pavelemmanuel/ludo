@@ -1,39 +1,34 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Svg, { Circle, Image as SvgImage, Rect } from 'react-native-svg';
 import { Translations } from '../../i18n/translations';
 import {
   BOARD_STYLES, BOARD_THEMES,
   CONTROL_STYLES, CONTROL_THEMES, ControlStyle, PAWN_STYLES,
 } from '../theme/appearance';
 import { usePawnPreferences } from '../theme/PawnPreferencesProvider';
+import { PLAYER_CONTROL_ARTWORK } from '../theme/tabletopAssets';
 import { THEME } from '../theme/tokens';
 import { BoardPreview } from './BoardPreview';
 import { PawnArtwork } from './PawnToken';
 
 function ControlsPreview({ controls }: { controls: ControlStyle }) {
   const theme = CONTROL_THEMES[controls];
-  const ribbonName = controls === 'crest' || controls === 'sugar';
-  const footerName = controls === 'harbor' || controls === 'meadow';
-  const separatedName = ribbonName || footerName;
   const dieColor = { classic: '#71A9E9', harbor: '#99DCD6', crest: '#F6D592', console: '#E5EFF8', meadow: '#E0FFA1', sugar: '#FFD0D7' }[controls];
-  const controlY = ribbonName ? 14 : 5;
-  const nameY = ribbonName ? 4 : footerName ? 25 : 12;
   const prison = theme.prison;
   return (
-    <Svg accessible={false} width={76} height={50} viewBox="0 0 76 50">
-      <Rect x={1} y={1} width={74} height={31} rx={theme.radius / 2} fill={theme.panel} stroke={theme.edge} strokeWidth={1.4} />
-      {separatedName && <Rect x={3} y={nameY - 1} width={70} height={8} rx={2} fill={theme.identity} />}
-      <Rect x={separatedName ? 22 : 24} y={nameY + 1.5} width={separatedName ? 32 : 21} height={3.5} rx={1.5} fill={theme.mutedInk} />
-      <Rect x={7} y={controlY} width={12} height={13} rx={controls === 'crest' ? 6 : 3} fill={theme.identity} stroke={theme.edge} />
-      <Circle cx={13} cy={controlY + 6} r={3} fill={dieColor} />
-      <Rect x={55} y={controlY - 1} width={15} height={15} rx={theme.diceRadius / 2} fill={theme.socket} stroke={theme.edge} />
-      <Rect x={57} y={controlY + 1} width={11} height={11} rx={2} fill={dieColor} />
-      <Circle cx={60.5} cy={controlY + 4.4} r={1} fill={theme.socket} />
-      <Circle cx={64.5} cy={controlY + 8.4} r={1} fill={theme.socket} />
-      <Rect x={1} y={35} width={74} height={14} rx={prison.radius / 2} fill={prison.panel} stroke={prison.edge} />
-      {[16, 28, 40, 52].map((x) => (
-        <Rect key={x} x={x} y={38} width={8} height={8}
+    <Svg accessible={false} width={104} height={50} viewBox="0 0 104 50">
+      <SvgImage width={104} height={36} href={PLAYER_CONTROL_ARTWORK[controls]} preserveAspectRatio="none" />
+      <Rect x={10} y={10} width={14} height={14} rx={controls === 'crest' || controls === 'meadow' ? 7 : 3} fill={theme.identity} stroke={theme.edge} />
+      <Circle cx={17} cy={17} r={3} fill={dieColor} />
+      <Rect x={29} y={15} width={26} height={4} rx={2} fill={theme.ink} />
+      <Rect x={69} y={6} width={23} height={22} rx={controls === 'harbor' ? 11 : theme.diceRadius / 2} fill={theme.socket} fillOpacity={0.4} stroke={theme.edge} />
+      <Rect x={73} y={9.5} width={15} height={15} rx={2} fill={dieColor} />
+      <Circle cx={77} cy={13.5} r={1.3} fill={theme.socket} />
+      <Circle cx={84} cy={20.5} r={1.3} fill={theme.socket} />
+      <Rect x={6} y={36} width={92} height={13} rx={prison.radius / 2} fill={prison.panel} stroke={prison.edge} />
+      {[29, 42, 55, 68].map((x) => (
+        <Rect key={x} x={x} y={38.5} width={8} height={8}
           rx={prison.shape === 'grid' ? 1 : prison.shape === 'arch' ? 2.5 : 4}
           fill={prison.cell} stroke={theme.mutedInk} strokeWidth={0.8} />
       ))}

@@ -16,6 +16,8 @@ export const TabletopBackdrop: React.FC<TabletopBackdropProps> = ({
   board = 'classic',
   style,
 }) => {
+  const painting = TABLETOP_BACKDROPS[board];
+
   return (
     <LinearGradient
       colors={BOARD_THEMES[board].backdrop}
@@ -80,11 +82,11 @@ export const TabletopBackdrop: React.FC<TabletopBackdropProps> = ({
           </Svg>
         </View>
 
-      ) : (
+      ) : painting ? (
         <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-          <Image source={TABLETOP_BACKDROPS[board]} style={styles.painting} resizeMode="stretch" fadeDuration={0} />
+          <Image source={painting} style={styles.painting} resizeMode="stretch" fadeDuration={0} />
         </View>
-      )}
+      ) : null}
 
       {children}
     </LinearGradient>
