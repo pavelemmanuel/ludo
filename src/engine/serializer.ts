@@ -1,4 +1,6 @@
-import { HOME_PATH_START_PROGRESS, normalizeRulesetId } from './rulesets';
+import { getLegalActions } from './moves';
+import { AFRICAN_RULESET, HOME_PATH_START_PROGRESS, normalizeRulesetId } from './rulesets';
+import { advanceToNextActivePlayer, executeAction } from './turn';
 import { Match } from './types';
 
 const PROGRESS_VERSION = 2;
@@ -14,6 +16,12 @@ export function deserializeMatch(raw: string): Match {
   }
   const { progressVersion, ...match } = parsed;
   match.rules.rulesetId = normalizeRulesetId(match.rules.rulesetId);
+  match.rules.directFinishFromLane ??= match.rules.rulesetId === 'AFRICAN';
+  match.rules.blockadesBlockAlliedPassage ??= match.rules.rulesetId === 'AFRICAN';
+  if (match.rules.rulesetId === 'AFRICAN') {
+    match.rules.extraRollOnCapture = AFRICAN_RULESET.extraRollOnCapture;
+    match.rules.extraRollOnFinish = AFRICAN_RULESET.extraRollOnFinish;
+  }
   match.rules.thirdSixPenaltyEnabled = match.rules.thirdSixPenaltyEnabled === true;
   if (progressVersion === undefined) {
     for (const player of match.players) {
@@ -26,6 +34,12 @@ export function deserializeMatch(raw: string): Match {
         }
       }
     }
+  }
+  if (match.status === 'SELECT_PAWN') {
+    const actions = getLegalActions(match);
+    if (actions.length === 1) return executeAction(match, match.players[match.currentPlayerIndex].id, actions[0]).match;
+    // An older save can be waiting on moves that are no longer legal.
+    if (actions.length === 0) advanceToNextActivePlayer(match);
   }
   return match;
 }

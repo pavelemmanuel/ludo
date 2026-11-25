@@ -37,6 +37,7 @@ interface InteractiveDiceProps {
   diceValue: number | null;
   previousDiceValue?: number;
   isRolling: boolean;
+  showSixBonus?: boolean;
   canRoll: boolean;
   onRoll?: () => void;
   size?: number;
@@ -161,6 +162,7 @@ export const InteractiveDice: React.FC<InteractiveDiceProps> = ({
   diceValue,
   previousDiceValue,
   isRolling,
+  showSixBonus = false,
   canRoll,
   onRoll,
   size = 54,
@@ -221,7 +223,7 @@ export const InteractiveDice: React.FC<InteractiveDiceProps> = ({
   useEffect(() => {
     if (isRolling || !rolledHere.current) return;
     rolledHere.current = false;
-    if (diceValue !== 6) return;
+    if (diceValue !== 6 || !showSixBonus) return;
 
     feedback.playSfx('dice_six_bonus');
     feedback.triggerHaptic('heavy');
@@ -239,7 +241,7 @@ export const InteractiveDice: React.FC<InteractiveDiceProps> = ({
       halo.stop();
       sixHaloOpacity.setValue(0);
     };
-  }, [diceValue, isRolling, reduceMotion, sixHaloOpacity, sixHaloScale]);
+  }, [diceValue, isRolling, reduceMotion, showSixBonus, sixHaloOpacity, sixHaloScale]);
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>

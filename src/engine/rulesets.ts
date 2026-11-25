@@ -1,4 +1,4 @@
-import { CustomRules, PlayerColor, RulesetConfig, RulesetId } from './types';
+import { CustomRules, Pawn, Player, PlayerColor, RulesetConfig, RulesetId, SeatMode } from './types';
 
 export const RULESET_IDS = ['STANDARD', 'AFRICAN', 'CUSTOM'] as const;
 
@@ -14,6 +14,18 @@ export const OPPOSITE_PLAYER_COLOR: Record<PlayerColor, PlayerColor> = {
   YELLOW: 'RED',
   BLUE: 'GREEN',
 };
+
+export const DIAGONAL_PAIR_LEADS = ['RED', 'GREEN'] as const;
+
+export function getPlayerColors(color: PlayerColor, seatMode?: SeatMode): PlayerColor[] {
+  return seatMode === 'DIAGONAL_PAIRS' ? [color, OPPOSITE_PLAYER_COLOR[color]] : [color];
+}
+
+export function getPawnBaseCoordinate(owner: Player, pawn: Pawn): [number, number] {
+  const slot = owner.pawns.filter((candidate) => candidate.color === pawn.color)
+    .findIndex((candidate) => candidate.id === pawn.id);
+  return BASE_SLOT_COORDS[pawn.color][slot];
+}
 
 export const COLOR_START_OFFSETS: Record<PlayerColor, number> = {
   RED: 0,
@@ -38,11 +50,13 @@ export const DEFAULT_CUSTOM_RULES: CustomRules = {
   exitRoll: 6,
   safeSquaresEnabled: true,
   blockadesEnabled: false,
+  blockadesBlockAlliedPassage: false,
   captureAction: 'RETURN_TO_BASE',
   extraRollOnSix: true,
   extraRollOnCapture: true,
   extraRollOnFinish: true,
   exactFinishRequired: true,
+  directFinishFromLane: false,
 };
 
 export const STANDARD_RULESET: RulesetConfig = {
@@ -61,7 +75,11 @@ export const AFRICAN_RULESET: RulesetConfig = {
   rulesetId: 'AFRICAN',
   safeSquaresEnabled: false,
   blockadesEnabled: true,
+  blockadesBlockAlliedPassage: true,
   captureAction: 'IMPRISON_IN_CAMP',
+  extraRollOnCapture: false,
+  extraRollOnFinish: false,
+  directFinishFromLane: true,
 };
 
 export function getRulesetConfig(

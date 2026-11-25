@@ -40,7 +40,7 @@ export const PawnToken: React.FC<PawnTokenProps> = ({
   onPress,
 }) => {
   const palette = PLAYER_PALETTES[color];
-  const tokenSize = Math.max(18, size);
+  const tokenSize = size;
   const { appearance: { pawn: pawnStyle } } = usePawnPreferences();
   const svgW = tokenSize;
   const svgH = Math.round(tokenSize * 1.25);

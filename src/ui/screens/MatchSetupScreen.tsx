@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS, RULESET_IDS } from '../../engine/rulesets';
+import { DIAGONAL_PAIR_LEADS, getPlayerColors, OPPOSITE_PLAYER_COLOR, PLAYER_COLORS, RULESET_IDS } from '../../engine/rulesets';
 import {
   CreateMatchParams,
   CustomRules,
@@ -23,7 +23,7 @@ import { CustomRulesSettings } from '../components/CustomRulesSettings';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
-import { ThirdSixSetting } from '../components/ThirdSixSetting';
+import { RuleSwitch, ThirdSixSetting } from '../components/ThirdSixSetting';
 import { feedback } from '../feedback/feedback';
 import { PLAYER_PALETTES, THEME } from '../theme/tokens';
 
@@ -43,6 +43,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
   onStartMatch,
 }) => {
   const [rulesetId, setRulesetId] = useState<RulesetId>('STANDARD');
+  const [diagonalPairs, setDiagonalPairs] = useState(false);
   const [customRules, setCustomRules] = useState<Partial<CustomRules>>({});
   const [winMode, setWinMode] = useState<WinMode>('CLASSIC');
   const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
@@ -53,6 +54,9 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
     { name: 'Joueur 1', color: 'RED', type: 'HUMAN' },
     { name: 'Joueur 2', color: OPPOSITE_PLAYER_COLOR.RED, type: vsComputer ? 'AI_NORMAL' : 'HUMAN' },
   ]);
+  const visiblePlayers = diagonalPairs
+    ? DIAGONAL_PAIR_LEADS.map((color, index) => ({ ...players[index], color }))
+    : players;
 
   const slideAnim = useRef(new Animated.Value(0)).current;
 
@@ -110,7 +114,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
       SEAT_TYPES[(SEAT_TYPES.indexOf(current) + 1) % SEAT_TYPES.length];
     const next = [...players];
     next[index] = { ...next[index], type: nextType };
-    if (!next.some((p) => p.type === 'HUMAN')) {
+    if (!next.slice(0, visiblePlayers.length).some((p) => p.type === 'HUMAN')) {
       next[index].type = 'HUMAN';
     }
     setPlayers(next);
@@ -275,9 +279,20 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
 
           {/* Player Roster Cardstock Sheet */}
           <View style={styles.cardstockSheet}>
+            <RuleSwitch
+              label={t.diagonalPairsLabel}
+              description={t.diagonalPairsDescription}
+              enabled={diagonalPairs}
+              onChange={(enabled) => {
+                if (enabled && !players.slice(0, 2).some(({ type }) => type === 'HUMAN')) {
+                  setPlayers([{ ...players[0], type: 'HUMAN' }, ...players.slice(1)]);
+                }
+                setDiagonalPairs(enabled);
+              }}
+            />
             <View style={styles.rosterHeader}>
               <Text style={styles.sectionTitle}>{t.playersTitle}</Text>
-              {players.length < 4 && (
+              {!diagonalPairs && players.length < 4 && (
                 <TactileButton
                   label={t.addPlayer}
                   variant="brass"
@@ -287,11 +302,17 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
               )}
             </View>
 
-            {players.map((pl, idx) => {
+            {visiblePlayers.map((pl, idx) => {
               const palette = PLAYER_PALETTES[pl.color];
               return (
                 <View key={idx} style={styles.playerRow}>
-                  <Pressable
+                  {diagonalPairs ? (
+                    <View style={styles.colorPair} accessibilityLabel={getPlayerColors(pl.color, 'DIAGONAL_PAIRS').map((color) => t.colorNames[color]).join(', ')}>
+                      {getPlayerColors(pl.color, 'DIAGONAL_PAIRS').map((color) => (
+                        <Text key={color} style={[styles.pairSymbol, { color: PLAYER_PALETTES[color].dark }]}>{PLAYER_PALETTES[color].symbol}</Text>
+                      ))}
+                    </View>
+                  ) : <Pressable
                     onPress={() => handleCycleColor(idx)}
                     style={[
                       styles.colorBtn,
@@ -302,7 +323,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                     ]}
                   >
                     <Text style={styles.colorBtnSymbol}>{palette.symbol}</Text>
-                  </Pressable>
+                  </Pressable>}
 
                   <TextInput
                     value={pl.name}
@@ -325,7 +346,7 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
                     </Text>
                   </Pressable>
 
-                  {players.length > 2 && (
+                  {!diagonalPairs && players.length > 2 && (
                     <Pressable
                       onPress={() => handleRemovePlayer(idx)}
                       style={styles.removeBtn}
@@ -344,12 +365,13 @@ export const MatchSetupScreen: React.FC<MatchSetupScreenProps> = ({
             onPress={() =>
               onStartMatch({
                 playMode: 'SINGLE_DEVICE',
+                seatMode: diagonalPairs ? 'DIAGONAL_PAIRS' : undefined,
                 rulesetId,
                 winMode,
                 turnTimeoutSeconds,
                 thirdSixPenaltyEnabled,
                 customRules: rulesetId === 'CUSTOM' ? customRules : undefined,
-                players,
+                players: visiblePlayers,
               })
             }
           />
@@ -452,6 +474,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  colorPair: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pairSymbol: { fontSize: 15 },
   colorBtn: {
     width: 36,
     height: 36,

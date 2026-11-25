@@ -22,6 +22,7 @@ interface PrisonCampProps {
   onSelectAction: (action: LegalAction) => void;
   t: Translations;
   compact?: boolean;
+  compactWidth?: number;
   flightSlot?: PrisonFlightSlot;
 }
 
@@ -62,7 +63,7 @@ function ClosedCell({ shape, color }: { shape: string; color: string }) {
 }
 
 export function PrisonCamp({
-  campOwner, match, legalActions, onSelectAction, t, compact = false, flightSlot,
+  campOwner, match, legalActions, onSelectAction, t, compact = false, compactWidth, flightSlot,
 }: PrisonCampProps) {
   const { appearance: { controls } } = usePawnPreferences();
   if (match.rules.captureAction !== 'IMPRISON_IN_CAMP') return null;
@@ -82,12 +83,15 @@ export function PrisonCamp({
   }
 
   const slotSize = compact ? 23 : 29;
-  const slotsPerRow = 4;
+  const slotsPerRow = compactWidth === undefined
+    ? 4
+    : Math.max(4, Math.min(prisoners.length, Math.floor((compactWidth - 7) / (slotSize + 4))));
   const rows = Math.max(1, Math.ceil(prisoners.length / slotsPerRow));
 
   return (
     <View style={[
       styles.camp,
+      compactWidth !== undefined && styles.shortCamp,
       { borderRadius: prison.radius, borderColor: prison.edge, backgroundColor: prison.panel },
       controls === 'console' && styles.consoleCamp,
     ]}>
@@ -156,6 +160,7 @@ export function PrisonCamp({
 
 const styles = StyleSheet.create({
   camp: { position: 'relative', borderWidth: 1, paddingVertical: 4, paddingHorizontal: 4, gap: 3 },
+  shortCamp: { paddingVertical: 2, gap: 2 },
   consoleCamp: { borderLeftWidth: 2, borderBottomWidth: 2 },
   texture: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
   slate: { width: '100%', height: '100%', opacity: 0.23 },

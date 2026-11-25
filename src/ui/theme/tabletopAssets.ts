@@ -67,7 +67,7 @@ export const PAWN_SPRITES: Partial<Record<PawnStyle, Record<PlayerColor, ImageSo
 export function getBoardPawnMetrics(cellSize: number, style: PawnStyle) {
   const isSprite = PAWN_SPRITES[style] !== undefined;
   return {
-    size: Math.max(18, Math.round(cellSize * (isSprite ? 1.04 : 0.82))),
+    size: Math.max(1, Math.min(18, Math.floor(cellSize)), Math.round(cellSize * (isSprite ? 1.04 : 0.82))),
     anchor: isSprite ? 0.76 : 0.5,
   };
 }

@@ -28,13 +28,17 @@ Centralized configuration shared by Standard, African, and Custom Ludo. Custom L
 | `exitRoll` | `number \| null` | `6` | `6` |
 | `safeSquaresEnabled` | `boolean` | `true` (8 squares: 4 starts + 4 stars) | `false` (no protected squares) |
 | `blockadesEnabled` | `boolean` | `false` | `true` (2+ allied pawns on main track) |
+| `blockadesBlockAlliedPassage` | `boolean` | `false` | `true` (allies can land on the stack) |
 | `captureAction` | `'RETURN_TO_BASE' \| 'IMPRISON_IN_CAMP' \| 'NONE'` | `'RETURN_TO_BASE'` | `'IMPRISON_IN_CAMP'` |
 | `extraRollOnSix` | `boolean` | `true` | `true` |
-| `extraRollOnCapture` | `boolean` | `true` | `true` |
-| `extraRollOnFinish` | `boolean` | `true` | `true` |
+| `extraRollOnCapture` | `boolean` | `true` | `false` |
+| `extraRollOnFinish` | `boolean` | `true` | `false` |
 | `maxConsecutiveSixes` | `number` | `3` (3rd cancelled, turn ends) | `3` (3rd cancelled, turn ends) |
 | `exactFinishRequired` | `boolean` | `true` | `true` |
+| `directFinishFromLane` | `boolean` | `false` | `true` |
 | `turnTimeoutSeconds` | `number \| null` | `null` (Single-Device) / `30` (LAN) | `null` (Single-Device) / `30` (LAN) |
+
+Custom Ludo can toggle `directFinishFromLane`. When enabled, a pawn already in its lane requires an exact roll to reach the center in one move, regardless of `exactFinishRequired`.
 
 ### 2. `Match`
 Top-level authoritative game state.

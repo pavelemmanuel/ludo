@@ -22,18 +22,24 @@ export interface Translations {
   standardRulesetDesc: string;
   africanRuleset: string;
   africanRulesetDesc: string;
+  africanAlliedBlockadeRule: string;
+  blockadeStartSquareRule: string;
+  africanFinishBonusRule: string;
+  directFinishFromLaneDescription: string;
   customRuleset: string;
   customRulesetDesc: string;
   customRuleLabels: {
     exitOnSix: string;
     safeSquares: string;
     blockades: string;
+    blockadesBlockAlliedPassage: string;
     captures: string;
     prisons: string;
     extraRollOnSix: string;
     extraRollOnCapture: string;
     extraRollOnFinish: string;
     exactFinish: string;
+    directFinishFromLane: string;
   };
   winModeLabel: string;
   classicWin: string;
@@ -41,6 +47,8 @@ export interface Translations {
   turnTimerLabel: string;
   timerOff: string;
   playersTitle: string;
+  diagonalPairsLabel: string;
+  diagonalPairsDescription: string;
   addPlayer: string;
   removePlayer: string;
   humanSeat: string;
@@ -137,26 +145,34 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     standardRuleset: 'Ludo Standard (Classique)',
     standardRulesetDesc: '8 cases protégées (étoiles/départs), capture → retour base, sans barrières.',
     africanRuleset: 'Ludo africain',
-    africanRulesetDesc: 'Aucune case protégée, capture → prison adverse, barrières (2+ pions alliés), retour à la base sur un 6.',
+    africanRulesetDesc: 'Aucune case protégée, captures sans relance, prisons et barrières (2+ pions alliés). Libération sur un 6.',
+    africanAlliedBlockadeRule: 'Un pion peut rejoindre une barrière alliée en s’arrêtant sur sa case. Il peut en repartir sur un lancer ultérieur, mais il ne peut pas la franchir.',
+    blockadeStartSquareRule: 'Impossible de former une barrière sur la case de sortie d’un adversaire encore en jeu. Un pion seul peut l’occuper.',
+    africanFinishBonusRule: 'L’arrivée au centre ne donne pas de relance. Un 6 valide donne sa relance habituelle.',
+    directFinishFromLaneDescription: 'Une fois dans son couloir, le pion reste sur la case où il a atterri jusqu’à obtenir le résultat exact pour atteindre le centre.',
     customRuleset: 'Ludo personnalisé',
     customRulesetDesc: 'Choisissez les règles de votre partie, les relances, la condition de victoire et le chronomètre.',
     customRuleLabels: {
       exitOnSix: 'Sortie de la base sur un 6 uniquement',
       safeSquares: 'Cases protégées (départs et étoiles)',
       blockades: 'Barrières (2 pions alliés ou plus)',
+      blockadesBlockAlliedPassage: 'Bloquer le passage à travers ses propres barrières',
       captures: 'Captures',
       prisons: 'Prisons (libération sur un 6)',
       extraRollOnSix: 'Relance après un 6',
       extraRollOnCapture: 'Relance après une capture',
-      extraRollOnFinish: 'Relance après une arrivée',
+      extraRollOnFinish: 'Relance après l’arrivée d’un pion au centre',
       exactFinish: 'Lancer exact pour atteindre le centre',
+      directFinishFromLane: 'Aller au centre en un seul coup depuis le couloir',
     },
     winModeLabel: 'Condition de Fin',
     classicWin: 'Victoire Immédiate (1er à 4 pions)',
     fullRankingWin: 'Classement Complet (1er, 2e, 3e)',
     turnTimerLabel: 'Minuteur par Tour',
     timerOff: 'Désactivé',
-    playersTitle: 'Configuration des Joueurs (2 à 4)',
+    playersTitle: 'Joueurs',
+    diagonalPairsLabel: 'Duel à deux couleurs',
+    diagonalPairsDescription: 'Deux joueurs, huit pions chacun. L’un joue rouge et jaune, l’autre vert et bleu. Un lancer peut servir à l’une ou l’autre de ses couleurs.',
     addPlayer: '+ Ajouter un joueur',
     removePlayer: 'Retirer',
     humanSeat: 'Humain',
@@ -251,26 +267,34 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     standardRuleset: 'Standard Ludo (Classic)',
     standardRulesetDesc: '8 protected squares (stars/starts), capture returns to base, no blockades.',
     africanRuleset: 'African Ludo',
-    africanRulesetDesc: 'Zero protected squares, captures imprison in captor camp, 2+ allied pawns form blockades, roll 6 to release to base.',
+    africanRulesetDesc: 'No safe squares or extra rolls for captures. Prisons and blockades (2+ allied pawns). Roll a six to free a prisoner.',
+    africanAlliedBlockadeRule: 'A pawn can land on and join its own blockade, then leave on a later roll. It cannot jump over the blockade.',
+    blockadeStartSquareRule: 'You cannot form a blockade on an active opponent’s starting square. A single pawn can occupy it.',
+    africanFinishBonusRule: 'Reaching the center grants no extra roll. A valid six still earns its usual extra roll.',
+    directFinishFromLaneDescription: 'Once a pawn lands in its colored lane, it stays on that square until it rolls the exact number needed to reach the center.',
     customRuleset: 'Custom Ludo',
     customRulesetDesc: 'Choose the rules, extra rolls, win condition, and turn timer for your match.',
     customRuleLabels: {
       exitOnSix: 'Require a six to leave the base',
       safeSquares: 'Safe squares (starts and stars)',
       blockades: 'Blockades (2 or more allied pawns)',
+      blockadesBlockAlliedPassage: 'Block passage through your own blockades',
       captures: 'Captures',
       prisons: 'Prisons (release on a six)',
       extraRollOnSix: 'Extra roll after a six',
       extraRollOnCapture: 'Extra roll after a capture',
       extraRollOnFinish: 'Extra roll after finishing a pawn',
       exactFinish: 'Require an exact roll to finish',
+      directFinishFromLane: 'Finish in one move from the colored lane',
     },
     winModeLabel: 'Win Condition',
     classicWin: 'Immediate Win (First to 4 Pawns)',
     fullRankingWin: 'Full Ranking (1st, 2nd, 3rd)',
     turnTimerLabel: 'Per-Turn Timer',
     timerOff: 'Disabled',
-    playersTitle: 'Player Roster (2 to 4)',
+    playersTitle: 'Players',
+    diagonalPairsLabel: 'Two-color duel',
+    diagonalPairsDescription: 'Two players with eight pawns each. One plays red and yellow, the other green and blue. Use each roll for either of your colors.',
     addPlayer: '+ Add Player',
     removePlayer: 'Remove',
     humanSeat: 'Human',

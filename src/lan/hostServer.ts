@@ -1,10 +1,10 @@
 import { createMatch } from '../engine/moves';
-import { OPPOSITE_PLAYER_COLOR, PLAYER_COLORS } from '../engine/rulesets';
+import { DIAGONAL_PAIR_LEADS, OPPOSITE_PLAYER_COLOR, PLAYER_COLORS } from '../engine/rulesets';
 import {
   executeAction,
   forfeitPlayer,
   handleTurnTimeout,
-  rollDice,
+  rollWithForcedMove,
 } from '../engine/turn';
 import {
   CustomRules,
@@ -12,6 +12,7 @@ import {
   LANLobby,
   Match,
   RulesetId,
+  SeatMode,
   WinMode,
 } from '../engine/types';
 import { getLocalHostAddress, sharedDiscovery } from './discovery';
@@ -40,6 +41,7 @@ export class HostServer {
   constructor(params: {
     hostName: string;
     rulesetId: RulesetId;
+    seatMode?: SeatMode;
     winMode?: WinMode;
     turnTimeoutSeconds?: number;
     thirdSixPenaltyEnabled?: boolean;
@@ -57,6 +59,7 @@ export class HostServer {
       hostName: params.hostName.trim() || 'Host',
       hostAddress: getLocalHostAddress(),
       rulesetId: params.rulesetId,
+      seatMode: params.seatMode,
       winMode: params.winMode || 'CLASSIC',
       turnTimeoutSeconds: params.turnTimeoutSeconds ?? 30,
       thirdSixPenaltyEnabled: params.thirdSixPenaltyEnabled ?? false,
@@ -121,7 +124,7 @@ export class HostServer {
     if (this.lobby.players.length < 2) {
       throw new Error('At least 2 players are required to start a LAN match.');
     }
-    if (this.lobby.players.length === 2) {
+    if (this.lobby.players.length === 2 && this.lobby.seatMode !== 'DIAGONAL_PAIRS') {
       const [host, guest] = this.lobby.players;
       guest.color = OPPOSITE_PLAYER_COLOR[host.color];
     }
@@ -130,6 +133,7 @@ export class HostServer {
 
     this.match = createMatch({
       playMode: 'LAN',
+      seatMode: this.lobby.seatMode,
       rulesetId: this.lobby.rulesetId,
       winMode: this.lobby.winMode,
       thirdSixPenaltyEnabled: this.lobby.thirdSixPenaltyEnabled,
@@ -175,12 +179,14 @@ export class HostServer {
         existing.connected = true;
         existing.name = msg.playerName.trim() || existing.name;
       } else {
-        if (this.lobby.players.length >= 4) {
+        const diagonalPairs = this.lobby.seatMode === 'DIAGONAL_PAIRS';
+        const limit = diagonalPairs ? DIAGONAL_PAIR_LEADS.length : 4;
+        if (this.lobby.players.length >= limit) {
           this.broadcast({
             type: 'ACTION_REJECTED',
             roomCode: this.lobby.roomCode,
             targetPlayerId: msg.clientId,
-            reason: 'Lobby is full (4/4 players).',
+            reason: `Lobby is full (${limit}/${limit} players).`,
           });
           return;
         }
@@ -188,10 +194,8 @@ export class HostServer {
         const defaultColor = this.lobby.players.length === 1
           ? OPPOSITE_PLAYER_COLOR[this.lobby.players[0].color]
           : PLAYER_COLORS.find((color) => !usedColors.has(color))!;
-        const availableColor =
-          msg.preferredColor && !usedColors.has(msg.preferredColor)
-            ? msg.preferredColor
-            : defaultColor;
+        const availableColor = diagonalPairs ? DIAGONAL_PAIR_LEADS[this.lobby.players.length]
+          : msg.preferredColor && !usedColors.has(msg.preferredColor) ? msg.preferredColor : defaultColor;
         this.lobby.players.push({
           id: msg.clientId,
           name: msg.playerName.trim() || `Player ${this.lobby.players.length + 1}`,
@@ -234,14 +238,11 @@ export class HostServer {
 
     if (msg.type === 'ROLL_INTENT') {
       try {
-        const res = rollDice(this.match, msg.playerId, this.rng);
-        this.match = res.match;
-        this.broadcast({
-          type: 'MATCH_STATE',
-          roomCode: this.lobby.roomCode,
-          match: this.match,
-          events: res.events,
-        });
+        const updates = rollWithForcedMove(this.match, msg.playerId, this.rng);
+        this.match = updates[updates.length - 1].match;
+        for (const update of updates) {
+          this.broadcast({ type: 'MATCH_STATE', roomCode: this.lobby.roomCode, ...update });
+        }
       } catch (err) {
         this.broadcast({
           type: 'ACTION_REJECTED',

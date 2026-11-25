@@ -48,9 +48,9 @@ Le premier joueur à amener **ses quatre pions au centre** remporte la partie. *
 
 **R-05 — Parcours.** Le pion suit son parcours de couleur sur le circuit principal, puis entre uniquement dans son propre couloir final après avoir effectué le tour requis.
 
-**R-06 — Traversée.** Un pion peut passer au-dessus d'un pion isolé et au-dessus de pions alliés, mais **ne peut jamais traverser une barrière adverse**.
+**R-06 — Traversée.** Un pion peut passer au-dessus d'un pion isolé. Une barrière bloque le passage quelle que soit sa couleur.
 
-**R-07 — Déplacement impossible.** Un déplacement est illégal s'il dépasse l'arrivée exacte, franchit une barrière adverse ou aboutit sur une barrière adverse. Si aucun coup n'est légal, le lancer est perdu, sous réserve d'un éventuel bonus de relance lié au 6.
+**R-07 — Déplacement impossible.** Un déplacement est illégal s'il dépasse l'arrivée exacte, franchit une barrière ou aboutit sur une barrière adverse. Si aucun coup n'est légal, le tour passe au joueur suivant, même sur un 6.
 
 ## 6. Captures et emprisonnement
 
@@ -70,7 +70,7 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 **R-11 — Capture automatique, mais non obligatoire pour gagner.** Si un coup choisi se termine sur un pion adverse isolé, la capture se produit automatiquement. Le joueur **n'a aucune obligation de rechercher une capture**, ni d'avoir capturé un adversaire avant de gagner.
 
-**R-12 — Bonus de capture.** Une capture donne **un lancer supplémentaire**, selon cette configuration de base. Ce bonus n'ajoute pas plusieurs relances si l'action avait également été effectuée avec un 6.
+**R-12 — Relance.** La capture ne donne aucune relance. Si le coup a été joué avec un 6, le joueur reçoit la relance prévue pour ce 6.
 
 ## 7. Barrières
 
@@ -82,11 +82,11 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 - ne peut pas la traverser, même si son lancer lui permettrait d'aller au-delà ;
 - ne peut pas capturer les pions qui la composent tant qu'elle existe.
 
-**R-15 — Pions alliés.** Un pion du même joueur peut traverser ou rejoindre sa propre barrière. Une barrière est dissoute dès qu'il reste moins de deux pions alliés sur cette case.
+**R-15 — Pions alliés.** Un pion peut rejoindre sa propre barrière si son lancer l'amène sur la case exacte. Il peut repartir de cette case sur un lancer ultérieur. Une barrière est dissoute dès qu'il reste moins de deux pions alliés sur la case.
 
 **R-16 — Aucune case protégée.** La résistance d'une barrière n'est **pas** une protection de case : une fois la barrière dissoute, le pion isolé restant est capturable sur n'importe quelle case du circuit.
 
-**R-17 — Sortie de base bloquée.** Si une barrière adverse occupe la case de départ d'une couleur, aucun pion de cette couleur ne peut sortir de sa base tant que la barrière subsiste. Un 6 peut servir à libérer un prisonnier ou à jouer un autre coup légal.
+**R-17 — Case de sortie d’un adversaire.** Un pion peut occuper seul la case de sortie d’un adversaire encore en jeu. Un deuxième pion de sa couleur ne peut pas l’y rejoindre pour former une barrière. Cette restriction s’applique tant que le propriétaire de la case participe à la partie. Une barrière déjà présente dans une ancienne sauvegarde continue à bloquer la sortie jusqu’à sa dissolution.
 
 > **Convention explicite :** les barrières sont activées **uniquement sur le parcours principal**. Le couloir final appartient à un seul joueur et n'utilise pas la mécanique de blocage.
 
@@ -106,24 +106,25 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 ## 9. Règles du 6 et tours supplémentaires
 
-**R-24 — Relance après 6.** Un résultat égal à 6 donne un lancer supplémentaire, y compris lorsque ce 6 est utilisé pour sortir ou libérer un pion. La relance est accordée même lorsqu'aucune action n'est possible avec le 6, sauf pénalité du troisième 6.
+**R-24 — Relance après 6.** Un 6 utilisé pour un coup légal donne un lancer supplémentaire, y compris pour sortir ou libérer un pion. Un 6 sans coup légal met fin au tour.
 
 **R-25 — Trois 6 consécutifs.** La pénalité est désactivée par défaut. Si elle est activée avant le match et que le joueur obtient **trois 6 consécutifs**, le **troisième 6 est annulé**, aucune action n'est jouée avec ce lancer et le tour passe au joueur suivant. Les actions des deux premiers 6 sont conservées.
 
-**R-26 — Compteur.** Le compteur des 6 consécutifs augmente seulement quand le résultat du dé est 6. Un autre résultat le remet à zéro ; il est aussi remis à zéro à la fin du tour. Une relance gagnée par capture ne vaut pas un 6 en elle-même.
+**R-26 — Compteur.** Le compteur des 6 consécutifs augmente seulement quand le résultat du dé est 6. Un autre résultat ou la fin du tour remet le compteur à zéro.
 
-**R-27 — Bonus d'arrivée.** Terminer un pion accorde un lancer supplémentaire tant que le joueur n'a pas déjà gagné. Les bonus de capture, d'arrivée et de 6 ne se cumulent **jamais en plusieurs relances pour une seule action**.
+**R-27 — Relance à l’arrivée.** Terminer un pion ne donne aucune relance. Un 6 valide donne sa relance habituelle si la partie ou le tour du joueur n’est pas terminé par la victoire.
 
 ## 10. Couloir final et arrivée exacte
 
-**R-28 — Couloir privé.** Après avoir achevé le circuit principal, un pion pénètre dans le couloir final de sa couleur. Aucune capture n'est possible dans ce couloir.
+**R-28 — Entrée dans le couloir privé.** Le lancer qui fait entrer un pion dans son couloir le place sur la case indiquée par le dé. Par exemple, un 3 joué depuis la dernière case du parcours principal place le pion sur la troisième case du couloir. Aucune capture n'est possible dans ce couloir.
 
-**R-29 — Arrivée exacte obligatoire.** Pour atteindre la case centrale, le joueur doit obtenir **exactement** le nombre de pas restants. Un résultat supérieur ne permet pas de bouger ce pion, et les pas excédentaires ne sont pas reportés sur un autre pion.
+**R-29 — Arrivée exacte obligatoire.** Une fois dans le couloir, un pion reste sur la case où il a atterri. Son seul déplacement possible est d’atteindre le centre en un coup avec **exactement** le nombre de pas restants. Sur tout autre résultat, le joueur peut jouer un autre pion si le dé le permet.
 
 **Exemples :**
 
 | Distance restante | Dé | Résultat |
 |---|---:|---|
+| 3 | 1 | Ce pion reste sur sa case |
 | 3 | 3 | Pion terminé |
 | 3 | 5 | Ce pion ne bouge pas |
 | 1 | 1 | Pion terminé |
@@ -144,15 +145,19 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 | Cas | Résolution |
 |---|---|
 | Sortie sur une case contenant un pion adverse isolé | Le pion adverse est emprisonné dans le camp du joueur qui sort |
-| Sortie sur une case contenant une barrière adverse | Sortie interdite |
+| Un deuxième pion de même couleur tente de rejoindre la case de sortie d’un adversaire encore en jeu | Déplacement interdit |
+| Sortie sur une case contenant une ancienne barrière adverse | Sortie interdite jusqu’à dissolution de la barrière |
 | Libération avec une case de départ occupée | Retour à la base autorisé |
 | Deux pions alliés sur la même case | Barrière formée |
 | Un pion quitte une barrière de deux pions | Barrière dissoute ; pion restant capturable |
 | Un déplacement traverse une barrière adverse | Déplacement interdit |
+| Un déplacement traverse une barrière alliée | Déplacement interdit |
+| Un déplacement aboutit sur une barrière alliée | Le pion rejoint la pile et peut en repartir lors d'un lancer ultérieur |
 | Un déplacement traverse un pion adverse isolé | Autorisé ; aucune capture |
 | Un joueur n'a plus de pion actif, mais possède des prisonniers | Il tente d'obtenir 6 pour libérer un pion |
 | Un joueur possède des prisonniers dans plusieurs camps | Un 6 permet d'en choisir un dans n'importe quel camp |
-| Un 6 provoque une capture lors d'une sortie | Une seule relance au total |
+| Un 6 provoque une capture lors d'une sortie | Une relance accordée pour le 6 |
+| Un lancer autre que 6 provoque une capture | Le pion capturé est emprisonné et le tour passe au joueur suivant |
 | Trois 6 consécutifs | Si la pénalité est activée, troisième annulé et tour terminé |
 | Dé supérieur à la distance d'arrivée d'un pion | Ce pion ne peut pas jouer ce dé |
 | Quatrième pion atteint le centre | Victoire immédiate, pas de relance |
@@ -214,6 +219,8 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
   "blockadesEnabled": true,
   "blockadeMinimumAlliedPawns": 2,
   "blockadesBlockEnemyPassage": true,
+  "blockadesBlockAlliedPassage": true,
+  "blockadesAllowedOnActiveOpponentStart": false,
   "captureEnabled": true,
   "captureRequiredToWin": false,
   "captureAction": "IMPRISON_IN_CAPTOR_CAMP",
@@ -222,8 +229,8 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
   "releaseConsumesRoll": true,
   "releaseBlockedByEnemyBlockade": true,
   "extraRollOnSix": true,
-  "extraRollOnCapture": true,
-  "extraRollOnFinish": true,
+  "extraRollOnCapture": false,
+  "extraRollOnFinish": false,
   "thirdSixPenaltyEnabled": false,
   "maxConsecutiveSixes": 3,
   "thirdSixPenalty": "CANCEL_THIRD_ONLY",
@@ -258,6 +265,7 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
 | Capture obligatoire pour gagner | **Non** |
 | Barrières | **Oui, dès 2 pions alliés sur une case** |
 | Traversée des barrières adverses | **Interdite** |
+| Traversée des barrières alliées | **Interdite**. Le pion peut s'arrêter sur la case et rejoindre la pile |
 | Arrivée exacte | **Obligatoire** |
 | Victoire | 4 pions au centre |
 

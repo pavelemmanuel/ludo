@@ -19,7 +19,7 @@ function updateDeadline(match: Match): void {
       : null;
 }
 
-function advanceToNextActivePlayer(match: Match, events: GameEvent[]): void {
+export function advanceToNextActivePlayer(match: Match, events: GameEvent[] = []): void {
   const total = match.players.length;
   let nextIdx = match.currentPlayerIndex;
   for (let i = 1; i <= total; i++) {
@@ -99,25 +99,22 @@ export function rollDice(
 
   const legalActions = getLegalActions(match);
   if (legalActions.length === 0) {
-    // No legal moves available (LUD-016 & R-24)
-    if (value === 6 && match.rules.extraRollOnSix) {
-      match.diceValue = null;
-      match.status = 'ROLL_DICE';
-      updateDeadline(match);
-      events.push({
-        type: 'EXTRA_ROLL_GRANTED',
-        playerId,
-        reason: 'SIX',
-      });
-    } else {
-      advanceToNextActivePlayer(match, events);
-    }
+    advanceToNextActivePlayer(match, events);
     return { match, events, legalActions: [] };
   }
 
   match.status = 'SELECT_PAWN';
   updateDeadline(match);
   return { match, events, legalActions };
+}
+
+export function rollWithForcedMove(match: Match, playerId: string, rng?: () => number): { match: Match; events: GameEvent[] }[] {
+  const { legalActions, ...rolled } = rollDice(match, playerId, rng);
+  if (legalActions.length === 1) {
+    // Keep separate snapshots so the board waits for the die before animating the move.
+    return [rolled, executeAction(rolled.match, playerId, legalActions[0])];
+  }
+  return [rolled];
 }
 
 export function executeAction(
@@ -226,7 +223,7 @@ export function executeAction(
   // Check capture on main track (LUD-021..032 & R-08..09)
   if (landedBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(landedBoardIdx, match.rules)) {
     const occupants = getPawnsAtBoardIndex(match, landedBoardIdx);
-    const enemyPawns = occupants.filter((p) => p.color !== pawn.color);
+    const enemyPawns = occupants.filter((p) => p.ownerId !== pawn.ownerId);
 
     // Only an isolated enemy pawn can be captured.
     if (enemyPawns.length === 1) {
@@ -267,8 +264,8 @@ export function executeAction(
   }
 
   // Check victory immediately after move (LUD-050 & R-31)
-  const allFourFinished = player.pawns.every((p) => p.state === 'FINISHED');
-  if (allFourFinished && !player.hasFinished) {
+  const allPawnsFinished = player.pawns.every((p) => p.state === 'FINISHED');
+  if (allPawnsFinished && !player.hasFinished) {
     player.hasFinished = true;
     match.rankings.push(player.id);
 

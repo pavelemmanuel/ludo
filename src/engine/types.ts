@@ -1,5 +1,6 @@
 export type RulesetId = 'STANDARD' | 'AFRICAN' | 'CUSTOM';
 export type PlayMode = 'SINGLE_DEVICE' | 'LAN';
+export type SeatMode = 'SINGLE_COLOR' | 'DIAGONAL_PAIRS';
 export type WinMode = 'CLASSIC' | 'FULL_RANKING';
 export type PlayerColor = 'RED' | 'GREEN' | 'YELLOW' | 'BLUE';
 export type PlayerType = 'HUMAN' | 'AI_EASY' | 'AI_NORMAL' | 'AI_HARD';
@@ -25,6 +26,7 @@ export interface RulesetConfig {
   exitRoll: number | null;
   safeSquaresEnabled: boolean;
   blockadesEnabled: boolean;
+  blockadesBlockAlliedPassage: boolean;
   captureAction: 'RETURN_TO_BASE' | 'IMPRISON_IN_CAMP' | 'NONE';
   extraRollOnSix: boolean;
   extraRollOnCapture: boolean;
@@ -32,12 +34,13 @@ export interface RulesetConfig {
   thirdSixPenaltyEnabled: boolean;
   maxConsecutiveSixes: number;
   exactFinishRequired: boolean;
+  directFinishFromLane: boolean;
   turnTimeoutSeconds: number | null;
 }
 
 export type CustomRules = Pick<RulesetConfig,
-  'exitRoll' | 'safeSquaresEnabled' | 'blockadesEnabled' | 'captureAction' |
-  'extraRollOnSix' | 'extraRollOnCapture' | 'extraRollOnFinish' | 'exactFinishRequired'
+  'exitRoll' | 'safeSquaresEnabled' | 'blockadesEnabled' | 'blockadesBlockAlliedPassage' | 'captureAction' |
+  'extraRollOnSix' | 'extraRollOnCapture' | 'extraRollOnFinish' | 'exactFinishRequired' | 'directFinishFromLane'
 >;
 
 export interface Pawn {
@@ -69,6 +72,7 @@ export interface Player {
 export interface Match {
   gameId: string;
   playMode: PlayMode;
+  seatMode?: SeatMode;
   winMode: WinMode;
   rules: RulesetConfig;
   status: GameStatus;
@@ -173,6 +177,7 @@ export interface PlayerSetup {
 export interface CreateMatchParams {
   gameId?: string;
   playMode: PlayMode;
+  seatMode?: SeatMode;
   rulesetId: RulesetId;
   winMode?: WinMode;
   turnTimeoutSeconds?: number | null;
@@ -196,6 +201,7 @@ export interface LANLobby {
   hostName: string;
   hostAddress: string;
   rulesetId: RulesetId;
+  seatMode?: SeatMode;
   winMode: WinMode;
   turnTimeoutSeconds: number;
   thirdSixPenaltyEnabled: boolean;

@@ -257,8 +257,7 @@ Si aucun pion ne peut effectuer de déplacement légal :
 
 - Le lancer est perdu.
 - Le joueur ne déplace aucun pion.
-- Le moteur vérifie les éventuels bonus.
-- Si aucun bonus n'existe, le tour passe au joueur suivant.
+- Le tour passe au joueur suivant, même si le dé indique `6`.
 
 ---
 
@@ -266,7 +265,7 @@ Si aucun pion ne peut effectuer de déplacement légal :
 
 ## Règle LUD-017 : Lancer supplémentaire
 
-Lorsqu'un joueur obtient `6`, il bénéficie d'un lancer supplémentaire.
+Lorsqu'un joueur utilise un `6` pour effectuer un coup légal, il bénéficie d'un lancer supplémentaire.
 
 Le bonus est accordé après la résolution du déplacement correspondant.
 

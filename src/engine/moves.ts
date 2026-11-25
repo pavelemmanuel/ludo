@@ -1,7 +1,9 @@
 import {
   COLOR_START_OFFSETS,
+  DIAGONAL_PAIR_LEADS,
   FINISHED_PROGRESS,
   getBoardIndex,
+  getPlayerColors,
   getRulesetConfig,
   HOME_PATH_START_PROGRESS,
 } from './rulesets';
@@ -22,8 +24,15 @@ export function createMatch(params: CreateMatchParams): Match {
   if (params.players.length < 2 || params.players.length > 4) {
     throw new Error('A Ludo match requires between 2 and 4 players.');
   }
+  const diagonalPairs = params.seatMode === 'DIAGONAL_PAIRS';
+  if (diagonalPairs && params.players.length !== DIAGONAL_PAIR_LEADS.length) {
+    throw new Error('Diagonal pairs require exactly two players.');
+  }
+  const setups = diagonalPairs
+    ? params.players.map((player, index) => ({ ...player, color: DIAGONAL_PAIR_LEADS[index] }))
+    : params.players;
   const seenColors = new Set<PlayerColor>();
-  for (const p of params.players) {
+  for (const p of setups) {
     if (seenColors.has(p.color)) {
       throw new Error(`Duplicate player color: ${p.color}`);
     }
@@ -49,16 +58,18 @@ export function createMatch(params: CreateMatchParams): Match {
     params.customRules,
   );
 
-  const players: Player[] = params.players.map((setup, idx) => {
+  const players: Player[] = setups.map((setup, idx) => {
     const playerId = setup.id || `player_${idx + 1}_${setup.color.toLowerCase()}`;
-    const pawns: Pawn[] = Array.from({ length: rules.pawnsPerPlayer }, (_, pIdx) => ({
-      id: `${setup.color.toLowerCase()}_${pIdx + 1}`,
-      ownerId: playerId,
-      color: setup.color,
-      state: 'BASE',
-      progress: -1,
-      prisonCampOwnerId: null,
-    }));
+    const pawns = getPlayerColors(setup.color, params.seatMode).flatMap((color) =>
+      Array.from({ length: rules.pawnsPerPlayer }, (_, pIdx): Pawn => ({
+        id: `${color.toLowerCase()}_${pIdx + 1}`,
+        ownerId: playerId,
+        color,
+        state: 'BASE',
+        progress: -1,
+        prisonCampOwnerId: null,
+      })),
+    );
     return {
       id: playerId,
       name: setup.name.trim() || `Player ${idx + 1}`,
@@ -79,8 +90,9 @@ export function createMatch(params: CreateMatchParams): Match {
   return {
     gameId: params.gameId || `match_${Date.now()}`,
     playMode: params.playMode,
+    seatMode: params.seatMode,
     winMode: params.winMode || 'CLASSIC',
-    rules,
+    rules: diagonalPairs ? { ...rules, maxPlayers: 2, pawnsPerPlayer: rules.pawnsPerPlayer * 2 } : rules,
     status: 'ROLL_DICE',
     players,
     currentPlayerIndex: startIndex,
@@ -115,12 +127,12 @@ export function getPawnsAtBoardIndex(match: Match, boardIndex: number): Pawn[] {
 }
 
 /**
- * Checks if a main-track square has an enemy blockade (2+ allied pawns of a different color).
+ * Checks if an opponent has at least two pawns of the same color on a main-track square.
  */
 export function hasEnemyBlockadeAt(
   match: Match,
   boardIndex: number,
-  moverColor: PlayerColor
+  moverId: string
 ): boolean {
   if (!match.rules.blockadesEnabled) {
     return false;
@@ -128,7 +140,7 @@ export function hasEnemyBlockadeAt(
   const occupants = getPawnsAtBoardIndex(match, boardIndex);
   const countsByColor = new Map<PlayerColor, number>();
   for (const p of occupants) {
-    if (p.color !== moverColor) {
+    if (p.ownerId !== moverId) {
       countsByColor.set(p.color, (countsByColor.get(p.color) || 0) + 1);
     }
   }
@@ -173,12 +185,19 @@ export function getLegalActions(match: Match): LegalAction[] {
 
   const dice = match.diceValue;
   const actions: LegalAction[] = [];
-  const startBoardIdx = COLOR_START_OFFSETS[player.color];
-  const startBlockedByEnemy = hasEnemyBlockadeAt(match, startBoardIdx, player.color);
+  const playerColors = getPlayerColors(player.color, match.seatMode);
+  const activeOpponentStarts = match.rules.blockadesEnabled
+    ? new Set(match.players
+        .filter((opponent) => opponent.id !== player.id && !opponent.forfeited && !opponent.hasFinished)
+        .flatMap((opponent) => getPlayerColors(opponent.color, match.seatMode).map((color) => COLOR_START_OFFSETS[color])))
+    : undefined;
+  const blockAlliedPassage = match.rules.blockadesBlockAlliedPassage ?? (match.rules.rulesetId === 'AFRICAN');
+  const directFinishFromLane = match.rules.directFinishFromLane ?? (match.rules.rulesetId === 'AFRICAN');
 
   for (const pawn of player.pawns) {
     if (pawn.state === 'BASE') {
-      if ((match.rules.exitRoll === null || dice === match.rules.exitRoll) && !startBlockedByEnemy) {
+      if ((match.rules.exitRoll === null || dice === match.rules.exitRoll) &&
+          !hasEnemyBlockadeAt(match, COLOR_START_OFFSETS[pawn.color], player.id)) {
         actions.push({
           type: 'EXIT_BASE',
           pawnId: pawn.id,
@@ -200,21 +219,33 @@ export function getLegalActions(match: Match): LegalAction[] {
       }
     } else if (pawn.state === 'TRACK' || pawn.state === 'HOME_PATH') {
       const targetProgress = pawn.progress + dice;
+      const mustFinishFromLane = directFinishFromLane && pawn.state === 'HOME_PATH';
 
-      // Exact finish check
-      if (match.rules.exactFinishRequired && targetProgress > FINISHED_PROGRESS) {
+      if (
+        (mustFinishFromLane && targetProgress !== FINISHED_PROGRESS) ||
+        (match.rules.exactFinishRequired && targetProgress > FINISHED_PROGRESS)
+      ) {
         continue;
       }
 
-      // Check every step along the main track for enemy blockades
+      const landing = getBoardIndex(pawn.color, targetProgress);
+      if (
+        landing !== null && activeOpponentStarts?.has(landing) &&
+        getPawnsAtBoardIndex(match, landing).some((occupant) => occupant.color === pawn.color)
+      ) {
+        continue;
+      }
+
+      // A move may land on an allied blockade but cannot pass through it when that rule is enabled.
       let blocked = false;
       if (match.rules.blockadesEnabled) {
         const lastTrackStep = Math.min(targetProgress, HOME_PATH_START_PROGRESS - 1);
         for (let step = pawn.progress + 1; step <= lastTrackStep; step++) {
-          const stepBoardIdx = getBoardIndex(player.color, step);
+          const stepBoardIdx = getBoardIndex(pawn.color, step);
           if (
             stepBoardIdx !== null &&
-            hasEnemyBlockadeAt(match, stepBoardIdx, player.color)
+            (hasEnemyBlockadeAt(match, stepBoardIdx, player.id) ||
+              (blockAlliedPassage && step < targetProgress && playerColors.some((color) => hasColorBlockadeAt(match, stepBoardIdx, color))))
           ) {
             blocked = true;
             break;

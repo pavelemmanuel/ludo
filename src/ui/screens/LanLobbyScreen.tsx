@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { RULESET_IDS } from '../../engine/rulesets';
+import { getPlayerColors, RULESET_IDS } from '../../engine/rulesets';
 import { CustomRules, LANLobby, Match, RulesetId, WinMode } from '../../engine/types';
 import { getRulesetLabel, Translations } from '../../i18n/translations';
 import { DEFAULT_LAN_PORT, sharedDiscovery } from '../../lan/discovery';
@@ -19,7 +19,7 @@ import { CustomRulesSettings } from '../components/CustomRulesSettings';
 import { LudoHeader } from '../components/LudoHeader';
 import { TabletopBackdrop } from '../components/TabletopBackdrop';
 import { TactileButton } from '../components/TactileButton';
-import { ThirdSixSetting } from '../components/ThirdSixSetting';
+import { RuleSwitch, ThirdSixSetting } from '../components/ThirdSixSetting';
 import { feedback } from '../feedback/feedback';
 import { PLAYER_PALETTES, THEME } from '../theme/tokens';
 
@@ -42,6 +42,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
   const [tab, setTab] = useState<'HOST' | 'JOIN'>('HOST');
   const [playerName, setPlayerName] = useState('Joueur LAN');
   const [rulesetId, setRulesetId] = useState<RulesetId>('AFRICAN');
+  const [diagonalPairs, setDiagonalPairs] = useState(false);
   const [customRules, setCustomRules] = useState<Partial<CustomRules>>({});
   const [winMode, setWinMode] = useState<WinMode>('CLASSIC');
   const [thirdSixPenaltyEnabled, setThirdSixPenaltyEnabled] = useState(false);
@@ -49,6 +50,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
 
   const [hostServer, setHostServer] = useState<HostServer | null>(null);
   const [activeLobby, setActiveLobby] = useState<LANLobby | null>(null);
+  const lobbyLimit = activeLobby?.seatMode === 'DIAGONAL_PAIRS' ? 2 : 4;
 
   const [discoveredLobbies, setDiscoveredLobbies] = useState<LANLobby[]>([]);
   const [joinRoomCode, setJoinRoomCode] = useState('');
@@ -89,6 +91,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
     const server = new HostServer({
       hostName: playerName,
       rulesetId,
+      seatMode: diagonalPairs ? 'DIAGONAL_PAIRS' : undefined,
       winMode: rulesetId === 'CUSTOM' ? winMode : 'CLASSIC',
       turnTimeoutSeconds,
       thirdSixPenaltyEnabled,
@@ -286,6 +289,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                   </View>
 
                   <ThirdSixSetting t={t} enabled={thirdSixPenaltyEnabled} onChange={setThirdSixPenaltyEnabled} />
+                  <RuleSwitch label={t.diagonalPairsLabel} description={t.diagonalPairsDescription} enabled={diagonalPairs} onChange={setDiagonalPairs} />
 
                   <TactileButton
                     label={t.createLobby}
@@ -313,6 +317,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                     </View>
 
                     <Text style={styles.label}>{getRulesetLabel(t, activeLobby.rulesetId)}</Text>
+                    {activeLobby.seatMode === 'DIAGONAL_PAIRS' && <Text style={styles.label}>{t.diagonalPairsLabel}</Text>}
                     {activeLobby.rulesetId === 'CUSTOM' && (
                       <CustomRulesSettings
                         t={t}
@@ -334,22 +339,19 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                     />
 
                     <Text style={styles.label}>
-                      {t.connectedPlayers} ({activeLobby.players.length}/4)
+                      {t.connectedPlayers} ({activeLobby.players.length}/{lobbyLimit})
                     </Text>
                     {activeLobby.players.map((pl) => {
-                      const pal = PLAYER_PALETTES[pl.color];
                       return (
                         <View key={pl.id} style={styles.lobbyPlayerRow}>
-                          <View
-                            style={[
-                              styles.colorBadge,
-                              { backgroundColor: pal.primary },
-                            ]}
-                          >
-                            <Text style={styles.colorBadgeText}>
-                              {pal.symbol}
-                            </Text>
-                          </View>
+                          {getPlayerColors(pl.color, activeLobby.seatMode).map((color) => {
+                            const palette = PLAYER_PALETTES[color];
+                            return (
+                              <View key={color} accessibilityLabel={t.colorNames[color]} style={[styles.colorBadge, { backgroundColor: palette.primary }]}>
+                                <Text style={styles.colorBadgeText}>{palette.symbol}</Text>
+                              </View>
+                            );
+                          })}
                           <Text style={styles.lobbyPlayerName}>
                             {pl.name} {pl.isHost ? '(Host)' : ''}
                           </Text>
@@ -357,7 +359,7 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                       );
                     })}
 
-                    {activeLobby.players.length < 4 && (
+                    {activeLobby.players.length < lobbyLimit && (
                       <TactileButton
                         label="+ Simuler / Ajouter un joueur LAN invité"
                         variant="cream"
@@ -406,7 +408,8 @@ export const LanLobbyScreen: React.FC<LanLobbyScreenProps> = ({
                         Salon [{lob.roomCode}] • {lob.hostName}
                       </Text>
                       <Text style={styles.discoveredSub}>
-                        {getRulesetLabel(t, lob.rulesetId)} • {lob.players.length}/4 •{' '}
+                        {getRulesetLabel(t, lob.rulesetId)} • {lob.seatMode === 'DIAGONAL_PAIRS' ? `${t.diagonalPairsLabel} • ` : ''}
+                        {lob.players.length}/{lob.seatMode === 'DIAGONAL_PAIRS' ? 2 : 4} •{' '}
                         {lob.hostAddress}
                       </Text>
                     </View>

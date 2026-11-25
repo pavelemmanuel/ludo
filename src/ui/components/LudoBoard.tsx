@@ -11,6 +11,7 @@ import {
   COLOR_START_OFFSETS,
   FINISH_GOAL_COORDS,
   getBoardIndex,
+  getPawnBaseCoordinate,
   getPawnPathCoordinate,
   HOME_PATH_COORDS,
   isProtectedSquare,
@@ -76,8 +77,8 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   const isGarden = board === 'garden';
   const hasOpenCorners = isCoast || isGarden;
   const baseArtwork = BOARD_BASE_ARTWORK[board];
-  const framePadding = 8;
-  const innerBoardSize = Math.max(220, boardSize - framePadding * 2);
+  const framePadding = Math.min(8, Math.floor(boardSize / 15));
+  const innerBoardSize = Math.max(1, boardSize - framePadding * 2);
   const cellSize = innerBoardSize / 15;
   const { size: tokenSize, anchor: pawnAnchor } = getBoardPawnMetrics(cellSize, pawn);
   const [startRow, startCol] = animatingPawn?.path[0] ?? [0, 0];
@@ -162,7 +163,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
 
   for (const player of match.players) {
     if (player.forfeited) continue;
-    player.pawns.forEach((pawn, pawnIdx) => {
+    player.pawns.forEach((pawn) => {
       if (pawn.state === 'PRISONER') return;
       if (pawn.id === animatingPawn?.pawnId || pawn.id === hiddenPawnId) return;
 
@@ -172,7 +173,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
       let isBlockade = false;
 
       if (pawn.state === 'BASE') {
-        const [br, bc] = BASE_SLOT_COORDS[pawn.color][pawnIdx] || [1.6, 1.6];
+        const [br, bc] = getPawnBaseCoordinate(player, pawn);
         row = br;
         col = bc;
         groupKey = `BASE_${pawn.id}`;
@@ -452,7 +453,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               const neutralTile = (r + c) % 2 === 0 ? theme.track : theme.alternateTrack;
               let cellBg = neutralTile;
               let iconNode: React.ReactNode = null;
-              const iconSize = Math.max(12, Math.round(cellSize * 0.58));
+              const iconSize = Math.max(1, Math.min(12, Math.floor(cellSize)), Math.round(cellSize * 0.58));
 
               if (homeCell) {
                 cellBg = theme.colors[homeCell.color];
@@ -539,7 +540,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                 : 0;
 
             const pSize =
-              totalInCell > 1 ? Math.max(18, Math.round(tokenSize * 0.8)) : tokenSize;
+              totalInCell > 1 ? Math.max(Math.min(18, tokenSize), Math.round(tokenSize * 0.8)) : tokenSize;
             const pHeight = Math.round(pSize * 1.25);
             const centerTop =
               (group.row + 0.5) * cellSize - pHeight * pawnAnchor + offsetY;

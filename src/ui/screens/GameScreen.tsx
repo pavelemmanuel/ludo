@@ -16,8 +16,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { chooseAIAction } from '../../engine/ai';
 import { getLegalActions } from '../../engine/moves';
 import {
-  BASE_SLOT_COORDS,
   getBoardIndex,
+  getPawnBaseCoordinate,
   getPawnPathCoordinate,
   MAIN_TRACK_COORDS,
   PLAYER_COLORS,
@@ -27,7 +27,7 @@ import {
   executeAction,
   forfeitPlayer,
   handleTurnTimeout,
-  rollDice,
+  rollWithForcedMove,
 } from '../../engine/turn';
 import { GameEvent, LegalAction, Match } from '../../engine/types';
 import { getRulesetLabel, Translations } from '../../i18n/translations';
@@ -69,6 +69,11 @@ type BoardMove = AnimatingPawn & {
 
 const DICE_RESULT_HOLD_MS = 100;
 const PAWN_DURATION_SCALE = { slow: 2, normal: 1.5, fast: 1 };
+const SCREEN_PADDING = 12;
+const GAME_HEADER_HEIGHT = 56;
+const COMPACT_GAME_HEADER_HEIGHT = 48;
+const GAME_LAYOUT_GAP = 8;
+const LANDSCAPE_SEAT_WIDTH = 140;
 
 export const GameScreen: React.FC<GameScreenProps> = ({
   initialMatch,
@@ -80,21 +85,25 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 }) => {
   const { width, height } = useWindowDimensions();
   const { speed: pawnSpeed, appearance } = usePawnPreferences();
-  const layoutMode = getLayoutMode(width, height);
-  const isTabletLandscape = layoutMode === 'tablet-landscape' && width >= 564;
-
   const [match, setMatch] = useState<Match>(initialMatch);
+  const isTwoPlayer = match.players.length === 2;
+  const diagonalPairs = match.seatMode === 'DIAGONAL_PAIRS';
+  const faceToFace = match.playMode === 'SINGLE_DEVICE' && isTwoPlayer
+    && match.players.every(({ type }) => type === 'HUMAN');
+  const isTabletLandscape = !faceToFace && getLayoutMode(width, height) === 'tablet-landscape' && width >= 564;
   const [dicePresentation, setDicePresentation] = useState<{
     roll: DiceRolledEvent;
     isRolling: boolean;
+    showSixBonus: boolean;
   } | null>(null);
   const [lastDiceByPlayer, setLastDiceByPlayer] = useState<Record<string, number>>(() => {
     const player = initialMatch.players[initialMatch.currentPlayerIndex];
     return player && initialMatch.diceValue !== null ? { [player.id]: initialMatch.diceValue } : {};
   });
-  const [pendingLanUpdates, setPendingLanUpdates] = useState<MatchUpdate[]>([]);
+  const [pendingMatchUpdates, setPendingMatchUpdates] = useState<MatchUpdate[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [portraitRailHeights, setPortraitRailHeights] = useState({ top: 0, bottom: 0 });
+  const [screenSize, setScreenSize] = useState<{ width: number; height: number } | null>(null);
+  const [portraitRailHeights, setPortraitRailHeights] = useState<{ top?: number; bottom?: number }>({});
   const [disambiguationActions, setDisambiguationActions] = useState<
     LegalAction[] | null
   >(null);
@@ -137,9 +146,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const currentPlayer = match.players[match.currentPlayerIndex];
   const isPresentingDice = dicePresentation !== null;
   const isMovingPawn = boardMove !== null || pawnFlight !== null;
-  const isUpdatingLan = pendingLanUpdates.length > 0;
+  const isUpdatingMatch = pendingMatchUpdates.length > 0;
   const legalActions =
-    match.status === 'SELECT_PAWN' && !isMovingPawn && !isPresentingDice && !isUpdatingLan
+    match.status === 'SELECT_PAWN' && !isMovingPawn && !isPresentingDice && !isUpdatingMatch
       ? getLegalActions(match)
       : [];
 
@@ -152,7 +161,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     match.status === 'ROLL_DICE' &&
     !isMovingPawn &&
     !isPresentingDice &&
-    !isUpdatingLan &&
+    !isUpdatingMatch &&
     isLocalTurn;
 
   useEffect(() => () => {
@@ -225,12 +234,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     };
   }, [boardMove, moveProgress]);
 
-  const presentDiceRoll = (roll: DiceRolledEvent) => {
+  const presentDiceRoll = (roll: DiceRolledEvent, showSixBonus: boolean) => {
     if (diceTimer.current !== null) clearTimeout(diceTimer.current);
-    setDicePresentation({ roll, isRolling: true });
+    setDicePresentation({ roll, isRolling: true, showSixBonus });
     diceTimer.current = setTimeout(() => {
       setLastDiceByPlayer((lastResults) => ({ ...lastResults, [roll.playerId]: roll.value }));
-      setDicePresentation({ roll, isRolling: false });
+      setDicePresentation({ roll, isRolling: false, showSixBonus });
       diceTimer.current = setTimeout(() => {
         setDicePresentation(null);
         diceTimer.current = null;
@@ -265,7 +274,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     let notice: string | null = null;
     for (const ev of events) {
       if (ev.type === 'DICE_ROLLED') {
-        presentDiceRoll(ev);
+        presentDiceRoll(ev, nextMatch.status === 'SELECT_PAWN' && nextMatch.rules.extraRollOnSix);
         if (ev.cancelledByThirdSix) {
           feedback.playTransition('tension_sixes');
           feedback.triggerHaptic('heavy');
@@ -279,13 +288,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           player.pawns.some((pawn) => pawn.id === ev.pawnId)
         );
         if (!owner) continue;
-        const slot = owner.pawns.findIndex((pawn) => pawn.id === ev.pawnId);
-        const base = BASE_SLOT_COORDS[owner.color][slot];
+        const pawn = owner.pawns.find((candidate) => candidate.id === ev.pawnId)!;
+        const base = getPawnBaseCoordinate(owner, pawn);
         if (ev.type === 'PAWN_RELEASED') {
           setPawnFlight({
             kind: 'release',
             pawnId: ev.pawnId,
-            color: owner.color,
+            color: pawn.color,
             fromCampId: ev.fromCampPlayerId,
             baseDestination: base,
             durationScale,
@@ -294,10 +303,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           const path = ev.type === 'PAWN_EXITED'
             ? [base, MAIN_TRACK_COORDS[ev.boardIndex]]
             : Array.from({ length: ev.toProgress - ev.fromProgress + 1 }, (_, step) =>
-                getPawnPathCoordinate(owner.color, ev.fromProgress + step)
+                getPawnPathCoordinate(pawn.color, ev.fromProgress + step)
               );
-          const pawn = owner.pawns[slot];
-          const landingIndex = getBoardIndex(owner.color, pawn.progress);
+          const landingIndex = getBoardIndex(pawn.color, pawn.progress);
           const landing = pawn.state === 'FINISHED'
             ? nextMatch.status === 'GAME_OVER' ? 'victory' : 'finish'
             : landingIndex !== null && nextMatch.rules.safeSquaresEnabled && STAR_SQUARE_INDICES.has(landingIndex)
@@ -306,7 +314,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           moveProgress.setValue(0);
           setBoardMove({
             pawnId: pawn.id,
-            color: owner.color,
+            color: pawn.color,
             kind: ev.type === 'PAWN_EXITED' ? 'exit' : 'move',
             stepDuration: (ev.type === 'PAWN_EXITED' ? 320 : 130) * durationScale,
             path,
@@ -318,19 +326,17 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       if (ev.type === 'PAWN_CAPTURED') {
         const pawns = nextMatch.players.flatMap((player) => player.pawns);
         const attacker = pawns.find((pawn) => pawn.id === ev.captorPawnId);
-        const owner = nextMatch.players.find((player) =>
-          player.pawns.some((pawn) => pawn.id === ev.capturedPawnId)
-        );
-        if (attacker && owner) {
-          const slot = owner.pawns.findIndex((pawn) => pawn.id === ev.capturedPawnId);
+        const captured = pawns.find((pawn) => pawn.id === ev.capturedPawnId);
+        const owner = nextMatch.players.find((player) => player.id === captured?.ownerId);
+        if (attacker && captured && owner) {
           const boardIndex = getBoardIndex(attacker.color, attacker.progress);
           if (boardIndex !== null) {
             setPawnFlight({
               kind: 'capture',
               pawnId: ev.capturedPawnId,
-              color: owner.pawns[slot].color,
+              color: captured.color,
               from: MAIN_TRACK_COORDS[boardIndex],
-              baseDestination: ev.outcome === 'BASE' ? BASE_SLOT_COORDS[owner.color][slot] : null,
+              baseDestination: ev.outcome === 'BASE' ? getPawnBaseCoordinate(owner, captured) : null,
               durationScale,
             });
           }
@@ -358,7 +364,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           match: msg.match,
           events: msg.type === 'MATCH_STATE' ? msg.events : [],
         };
-        setPendingLanUpdates((pending) => [...pending, update]);
+        setPendingMatchUpdates((pending) => [...pending, update]);
       } else if (msg.type === 'ACTION_REJECTED' && msg.targetPlayerId === localPlayerId) {
         setStatusMessage(msg.reason);
       }
@@ -366,23 +372,23 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   }, [hostServer, peerClient, localPlayerId]);
 
   useEffect(() => {
-    if (isMovingPawn || isPresentingDice || pendingLanUpdates.length === 0) return;
-    const [update] = pendingLanUpdates;
-    setPendingLanUpdates((pending) => pending.slice(1));
+    if (isMovingPawn || isPresentingDice || pendingMatchUpdates.length === 0) return;
+    const [update] = pendingMatchUpdates;
+    setPendingMatchUpdates((pending) => pending.slice(1));
     setMatch({ ...update.match });
     triggerGameEventsFeedback(update.events, update.match);
-  }, [pendingLanUpdates, isMovingPawn, isPresentingDice]);
+  }, [pendingMatchUpdates, isMovingPawn, isPresentingDice]);
 
-  // Auto-save Single-Device matches
+  const latestMatch = pendingMatchUpdates.at(-1)?.match ?? match;
   useEffect(() => {
-    if (match.playMode === 'SINGLE_DEVICE') {
-      if (match.status === 'GAME_OVER') {
+    if (latestMatch.playMode === 'SINGLE_DEVICE') {
+      if (latestMatch.status === 'GAME_OVER') {
         clearSavedSingleDeviceMatch();
       } else {
-        saveSingleDeviceMatch(match);
+        saveSingleDeviceMatch(latestMatch);
       }
     }
-  }, [match]);
+  }, [latestMatch]);
 
   // Per-turn countdown timer
   useEffect(() => {
@@ -391,6 +397,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       setRemainingSeconds(null);
       return;
     }
+    if (isUpdatingMatch) return;
     const interval = setInterval(() => {
       const diffSec = Math.max(
         0,
@@ -409,7 +416,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
     }, 350);
     return () => clearInterval(interval);
-  }, [match.turnDeadlineMs, match.status, match.turnNumber, match.diceValue, pawnSpeed]);
+  }, [match.turnDeadlineMs, match.status, match.turnNumber, match.diceValue, pawnSpeed, isUpdatingMatch]);
+
+  const enqueueLocalRoll = (playerId: string) => {
+    const updates = rollWithForcedMove(match, playerId);
+    setPendingMatchUpdates((pending) => [...pending, ...updates]);
+  };
 
   // AI turn automation in Single-Device mode
   useEffect(() => {
@@ -417,7 +429,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       match.playMode !== 'SINGLE_DEVICE' ||
       match.status === 'GAME_OVER' ||
       isMovingPawn ||
-      isPresentingDice
+      isPresentingDice ||
+      isUpdatingMatch
     ) {
       return;
     }
@@ -426,9 +439,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
     const timer = setTimeout(() => {
       if (match.status === 'ROLL_DICE') {
-        const res = rollDice(match, activePl.id);
-        setMatch(res.match);
-        triggerGameEventsFeedback(res.events, res.match);
+        enqueueLocalRoll(activePl.id);
       } else if (match.status === 'SELECT_PAWN') {
         const actions = getLegalActions(match);
         if (actions.length > 0) {
@@ -439,7 +450,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     }, 520);
 
     return () => clearTimeout(timer);
-  }, [match, isMovingPawn, isPresentingDice, pawnSpeed]);
+  }, [match, isMovingPawn, isPresentingDice, isUpdatingMatch, pawnSpeed]);
 
   const submitPawnAction = (action: LegalAction, playerId: string) => {
     if (match.playMode === 'LAN') {
@@ -483,9 +494,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       return;
     }
 
-    const res = rollDice(match, currentPlayer.id);
-    setMatch(res.match);
-    triggerGameEventsFeedback(res.events, res.match);
+    enqueueLocalRoll(currentPlayer.id);
   };
 
   const handleSelectAction = (action: LegalAction) => {
@@ -493,7 +502,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       match.status !== 'SELECT_PAWN' ||
       isMovingPawn ||
       diceTimer.current !== null ||
-      isUpdatingLan ||
+      isUpdatingMatch ||
       !isLocalTurn
     ) {
       return;
@@ -519,26 +528,39 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         peerClient.sendForfeitIntent();
       }
     } else {
-      const res = forfeitPlayer(match, targetId);
-      setMatch(res.match);
+      const result = forfeitPlayer(latestMatch, targetId);
+      setPendingMatchUpdates((pending) => [...pending, { match: result.match, events: [] }]);
     }
   };
 
-  const boardSize = isTabletLandscape
-    ? Math.max(236, Math.min(height - 76, width - 320))
-    : Math.max(236, Math.min(width - 24, height - 280));
+  const screenHeight = screenSize?.height ?? height;
+  const compactHeight = !isTabletLandscape && screenHeight < 600;
+  const headerHeight = compactHeight ? COMPACT_GAME_HEADER_HEIGHT : GAME_HEADER_HEIGHT;
+  const contentWidth = (screenSize?.width ?? width) - 2 * SCREEN_PADDING;
+  const contentHeight = screenHeight - headerHeight - SCREEN_PADDING;
+  const estimatedPrisonHeight = compactHeight ? 49 : 54;
+  const estimatedRailHeight = (compactHeight ? 76 : 86)
+    + (match.rules.captureAction === 'IMPRISON_IN_CAMP' ? estimatedPrisonHeight : 0);
+  const portraitControlsHeight = (portraitRailHeights.top ?? estimatedRailHeight)
+    + (portraitRailHeights.bottom ?? estimatedRailHeight);
+  const boardSize = Math.max(24, Math.floor(isTabletLandscape
+    ? Math.min(contentHeight, contentWidth - 2 * (LANDSCAPE_SEAT_WIDTH + GAME_LAYOUT_GAP))
+    : Math.min(contentWidth, contentHeight - portraitControlsHeight - 2 * GAME_LAYOUT_GAP)));
   const menuTheme = CONTROL_THEMES[appearance.controls];
 
   const [red, green, yellow, blue] = PLAYER_COLORS.map((color) =>
     match.players.find((player) => player.color === color)
   );
-  const isTwoPlayer = match.players.length === 2;
-  const topPlayers = [red, green];
-  const bottomPlayers = [blue, yellow];
-  const leftPlayers = [red, blue];
-  const rightPlayers = [green, yellow];
+  const topPlayers = diagonalPairs ? [match.players[0]] : [red, green];
+  const bottomPlayers = diagonalPairs ? [match.players[1]] : [blue, yellow];
+  const leftPlayers = diagonalPairs ? topPlayers : [red, blue];
+  const rightPlayers = diagonalPairs ? bottomPlayers : [green, yellow];
   const localActions = isLocalTurn ? legalActions : [];
-  const portraitRailHeight = Math.max(portraitRailHeights.top, portraitRailHeights.bottom);
+  const measureScreen = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setScreenSize((previous) => previous?.width === layout.width && previous.height === layout.height
+      ? previous
+      : { width: layout.width, height: layout.height });
+  };
 
   const measurePortraitRail = (rail: 'top' | 'bottom', event: LayoutChangeEvent) => {
     const height = Math.ceil(event.nativeEvent.layout.height);
@@ -547,7 +569,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     );
   };
 
-  const renderSeat = (player: Match['players'][number]) => {
+  const renderSeat = (player: Match['players'][number], oppositeFacing = false) => {
     const isActive = (dicePresentation?.roll.playerId ?? currentPlayer?.id) === player.id;
     return (
       <PlayerSeat
@@ -556,9 +578,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         isActive={isActive}
         match={match}
         isRolling={isActive && dicePresentation?.isRolling === true}
+        showSixBonus={isActive && dicePresentation?.showSixBonus === true}
         diceValue={dicePresentation?.roll.value ?? match.diceValue}
         previousDiceValue={lastDiceByPlayer[player.id]}
         canRoll={isActive && canRoll}
+        compactHeight={compactHeight}
+        oppositeFacing={oppositeFacing}
         onRoll={handleRollDice}
         remainingSeconds={currentPlayer?.id === player.id ? remainingSeconds : null}
         legalActions={localActions}
@@ -575,10 +600,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     );
   };
 
-  const renderSeatRow = (players: Array<Match['players'][number] | undefined>) => (
+  const renderSeatRow = (players: Array<Match['players'][number] | undefined>, oppositeFacing = false) => (
     <View style={styles.seatRow}>
       {players.map((player, index) =>
-        player ? renderSeat(player) : <View key={index} style={styles.emptySeat} />
+        player ? renderSeat(player, oppositeFacing) : <View key={index} style={styles.emptySeat} />
       )}
     </View>
   );
@@ -625,55 +650,34 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   return (
     <TabletopBackdrop board={appearance.board}>
-      <View ref={screenRef} collapsable={false} style={styles.screen}>
+      <View ref={screenRef} collapsable={false} onLayout={measureScreen} style={styles.screen}>
         {isTabletLandscape ? (
           <View style={styles.landscapeRoot}>
-            <ScrollView
-              style={styles.landscapeSidebar}
-              contentContainerStyle={styles.landscapeSeats}
-              showsVerticalScrollIndicator={false}
-              scrollEnabled={!pawnFlight}
-            >
+            <View style={styles.landscapeSidebar}>
               {leftPlayers.map((player, index) => player ? (
                 <View key={player.id} style={styles.seatRow}>{renderSeat(player)}</View>
               ) : isTwoPlayer && <View key={index} style={styles.emptySeat} />)}
-            </ScrollView>
+            </View>
             {board}
-            <ScrollView
-              style={styles.landscapeSidebar}
-              contentContainerStyle={styles.landscapeSeats}
-              showsVerticalScrollIndicator={false}
-              scrollEnabled={!pawnFlight}
-            >
+            <View style={styles.landscapeSidebar}>
               {rightPlayers.map((player, index) => player ? (
                 <View key={player.id} style={styles.seatRow}>{renderSeat(player)}</View>
               ) : isTwoPlayer && <View key={index} style={styles.emptySeat} />)}
-              {statusBanner}
-            </ScrollView>
+            </View>
           </View>
         ) : (
-          <ScrollView
-            contentContainerStyle={styles.portraitRoot}
-            showsVerticalScrollIndicator={false}
-            scrollEnabled={!pawnFlight}
-            contentInsetAdjustmentBehavior="automatic"
-          >
-            <View style={[styles.boardColumn, { width: boardSize }]}>
-              <View style={[styles.portraitRail, styles.topRail, { minHeight: portraitRailHeight }]}>
-                <View onLayout={(event) => measurePortraitRail('top', event)}>
-                  {renderSeatRow(topPlayers)}
-                </View>
-              </View>
-              {board}
-              <View style={[styles.portraitRail, { minHeight: portraitRailHeight }]}>
-                <View style={styles.lowerRailContent} onLayout={(event) => measurePortraitRail('bottom', event)}>
-                  {renderSeatRow(bottomPlayers)}
-                  {statusBanner}
-                </View>
-              </View>
+          <View style={[styles.portraitRoot, { paddingTop: headerHeight }]}>
+            <View style={[styles.portraitRail, faceToFace && styles.faceToFaceRail, diagonalPairs && styles.diagonalRail]} onLayout={(event) => measurePortraitRail('top', event)}>
+              {renderSeatRow(topPlayers, faceToFace)}
             </View>
-          </ScrollView>
+            {board}
+            <View style={[styles.portraitRail, faceToFace && styles.faceToFaceRail, diagonalPairs && styles.diagonalRail]} onLayout={(event) => measurePortraitRail('bottom', event)}>
+              {renderSeatRow(bottomPlayers)}
+            </View>
+          </View>
         )}
+
+        {statusBanner && <View pointerEvents="none" style={styles.statusArea}>{statusBanner}</View>}
 
         <Pressable
           accessibilityRole="button"
@@ -684,6 +688,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           }}
           style={({ pressed }) => [
             styles.menuButton,
+            compactHeight && styles.compactMenuButton,
             {
               backgroundColor: menuTheme.panel,
               borderColor: menuTheme.edge,
@@ -837,12 +842,15 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    overflow: 'hidden',
   },
   portraitRoot: {
-    flexGrow: 1,
+    flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 54,
+    justifyContent: 'center',
+    paddingHorizontal: SCREEN_PADDING,
+    paddingBottom: SCREEN_PADDING,
+    gap: GAME_LAYOUT_GAP,
   },
   menuButton: {
     position: 'absolute',
@@ -856,37 +864,30 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   menuButtonPressed: { opacity: 0.78 },
-  boardColumn: {
-    flexGrow: 1,
-    gap: 8,
-  },
+  compactMenuButton: { top: 2 },
   portraitRail: {
-    flexBasis: 0,
-    flexGrow: 1,
+    alignSelf: 'stretch',
   },
-  topRail: {
-    justifyContent: 'flex-end',
+  faceToFaceRail: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
-  lowerRailContent: {
-    gap: 8,
-  },
+  diagonalRail: { width: '100%', maxWidth: 250, alignSelf: 'center' },
   landscapeRoot: {
     flex: 1,
     flexDirection: 'row',
-    padding: 12,
-    paddingTop: 56,
-    gap: 8,
+    padding: SCREEN_PADDING,
+    paddingTop: GAME_HEADER_HEIGHT,
+    gap: GAME_LAYOUT_GAP,
     alignItems: 'center',
   },
   landscapeSidebar: {
     flex: 1,
     minWidth: 0,
     alignSelf: 'stretch',
-  },
-  landscapeSeats: {
-    flexGrow: 1,
     justifyContent: 'center',
-    gap: 8,
+    gap: GAME_LAYOUT_GAP,
   },
   rulesetBadge: {
     backgroundColor: '#162C6E',
@@ -908,6 +909,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptySeat: { flex: 1 },
+  statusArea: { position: 'absolute', top: 12, left: SCREEN_PADDING, right: 64 },
   floatingStatusBanner: {
     alignSelf: 'center',
     maxWidth: '100%',
@@ -917,7 +919,6 @@ const styles = StyleSheet.create({
     borderColor: '#3B82F6',
     paddingHorizontal: 16,
     paddingVertical: 4,
-    marginVertical: 2,
   },
   floatingStatusText: {
     color: '#E0E7FF',

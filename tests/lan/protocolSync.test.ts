@@ -4,10 +4,63 @@ import { PeerClient } from '../../src/lan/peerClient';
 import { HostToClientMessage } from '../../src/lan/protocol';
 
 describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
+  it('limits the diagonal duel to two LAN seats and shares both color pairs', () => {
+    const host = new HostServer({ hostName: 'Host', rulesetId: 'STANDARD', seatMode: 'DIAGONAL_PAIRS', roomCode: 'DUEL' });
+    const guest = new PeerClient({ clientId: 'guest', roomCode: 'DUEL', directHost: host });
+    const third = new PeerClient({ clientId: 'third', roomCode: 'DUEL', directHost: host });
+    const messages: HostToClientMessage[] = [];
+    third.onMessage((message) => messages.push(message));
+    try {
+      guest.joinLobby('Guest', 'YELLOW');
+      third.joinLobby('Third');
+      expect(messages.at(-1)).toMatchObject({ type: 'ACTION_REJECTED', reason: 'Lobby is full (2/2 players).' });
+      expect(host.getLobby().players.map(({ color }) => color)).toEqual(['RED', 'GREEN']);
+      const match = host.startMatch();
+      expect(match.seatMode).toBe('DIAGONAL_PAIRS');
+      expect(match.players.map(({ pawns }) => [...new Set(pawns.map(({ color }) => color))])).toEqual([['RED', 'YELLOW'], ['GREEN', 'BLUE']]);
+    } finally {
+      third.disconnect();
+      guest.disconnect();
+      host.close();
+    }
+  });
+
+  it('broadcasts the roll before the forced move without waiting for a pawn tap', () => {
+    const rolls = [6, 2];
+    const host = new HostServer({ hostName: 'Host', rulesetId: 'STANDARD', roomCode: 'AUTO', rng: () => rolls.shift()! });
+    const peer = new PeerClient({ clientId: 'guest', roomCode: 'AUTO', directHost: host });
+    const messages: HostToClientMessage[] = [];
+    peer.onMessage((message) => messages.push(message));
+
+    try {
+      peer.joinLobby('Guest');
+      host.startMatch();
+      const rollIntent = { type: 'ROLL_INTENT', roomCode: 'AUTO', playerId: 'player_host' } as const;
+      host.handleClientMessage(rollIntent);
+      expect(host.getMatch()?.status).toBe('SELECT_PAWN');
+      host.handleClientMessage({
+        type: 'ACTION_INTENT', roomCode: 'AUTO', playerId: 'player_host',
+        action: { type: 'EXIT_BASE', pawnId: 'red_1', targetProgress: 0 },
+      });
+      const before = messages.length;
+      host.handleClientMessage(rollIntent);
+      expect(messages.slice(before)).toMatchObject([
+        { type: 'MATCH_STATE', match: { status: 'SELECT_PAWN', diceValue: 2 }, events: [{ type: 'DICE_ROLLED', value: 2 }] },
+        { type: 'MATCH_STATE', match: { status: 'ROLL_DICE', currentPlayerIndex: 1 }, events: [
+          { type: 'PAWN_MOVED', pawnId: 'red_1', fromProgress: 0, toProgress: 2 }, { type: 'TURN_ENDED' },
+        ] },
+      ]);
+      expect(host.getMatch()?.players[0].pawns[0].progress).toBe(2);
+    } finally {
+      peer.disconnect();
+      host.close();
+    }
+  });
+
   it('shares customized settings in the lobby and applies them to the authoritative match', () => {
     const host = new HostServer({
       hostName: 'Host', rulesetId: 'CUSTOM', winMode: 'FULL_RANKING', turnTimeoutSeconds: 0,
-      customRules: { safeSquaresEnabled: false, exitRoll: null }, roomCode: 'CSTM',
+      customRules: { safeSquaresEnabled: false, exitRoll: null, extraRollOnFinish: false }, roomCode: 'CSTM',
     });
     const peer = new PeerClient({ clientId: 'guest', roomCode: 'CSTM', directHost: host });
     const messages: HostToClientMessage[] = [];
@@ -15,8 +68,11 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
 
     try {
       peer.joinLobby('Guest');
-      const customRules = { safeSquaresEnabled: false, exitRoll: null, captureAction: 'IMPRISON_IN_CAMP' } as const;
-      host.updateLobbySettings({ customRules: { captureAction: customRules.captureAction }, thirdSixPenaltyEnabled: true });
+      const customRules = { safeSquaresEnabled: false, exitRoll: null, captureAction: 'IMPRISON_IN_CAMP', directFinishFromLane: true, extraRollOnFinish: false } as const;
+      host.updateLobbySettings({
+        customRules: { captureAction: customRules.captureAction, directFinishFromLane: true },
+        thirdSixPenaltyEnabled: true,
+      });
       expect(messages.at(-1)).toMatchObject({ type: 'LOBBY_STATE', lobby: { customRules } });
       host.startMatch();
       expect(messages.at(-1)).toMatchObject({

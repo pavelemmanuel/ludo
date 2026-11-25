@@ -9,6 +9,7 @@ import {
   HOME_PATH_START_PROGRESS,
   MAIN_TRACK_LENGTH,
 } from '../../src/engine/rulesets';
+import { deserializeMatch, serializeMatch } from '../../src/engine/serializer';
 import { executeAction, rollDice } from '../../src/engine/turn';
 
 describe('African Ludo Ruleset (rules-ci.md)', () => {
@@ -55,7 +56,54 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     }
   });
 
-  it('R-03, R-08..09, R-16: no squares are protected (including start and star squares) and capture imprisons in captor camp', () => {
+  it('lets a pawn enter its lane and then only move straight to the center on an exact roll', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE',
+      rulesetId: 'AFRICAN',
+      startingPlayerIndex: 0,
+      players: [
+        { name: 'Alice', color: 'RED', type: 'HUMAN' },
+        { name: 'Bob', color: 'GREEN', type: 'HUMAN' },
+      ],
+    });
+    const [player, opponent] = match.players;
+    const [pawn] = player.pawns;
+    Object.assign(pawn, { state: 'TRACK', progress: HOME_PATH_START_PROGRESS - 1 });
+
+    const entryRoll = rollDice(match, player.id, () => 3);
+    const entered = executeAction(entryRoll.match, player.id, entryRoll.legalActions[0]).match;
+    expect(entered.players[0].pawns[0]).toMatchObject({ state: 'HOME_PATH', progress: FINISHED_PROGRESS - 3 });
+    const nextTurn = rollDice(entered, opponent.id, () => 1).match;
+
+    for (const value of [1, 2, 4, 5, 6]) {
+      const rolled = rollDice(nextTurn, player.id, () => value);
+      expect(rolled.legalActions.some(({ pawnId }) => pawnId === pawn.id)).toBe(false);
+      expect(rolled.match.players[0].pawns[0].progress).toBe(FINISHED_PROGRESS - 3);
+      if (value === 6) expect(rolled.legalActions).toContainEqual({ type: 'EXIT_BASE', pawnId: player.pawns[1].id, targetProgress: 0 });
+    }
+
+    const finishingRoll = rollDice(nextTurn, player.id, () => 3);
+    expect(finishingRoll.legalActions).toEqual([
+      { type: 'MOVE_PAWN', pawnId: pawn.id, fromProgress: FINISHED_PROGRESS - 3, toProgress: FINISHED_PROGRESS },
+    ]);
+    const finished = executeAction(finishingRoll.match, player.id, finishingRoll.legalActions[0]);
+    expect(finished.match.players[0].pawns[0]).toMatchObject({ state: 'FINISHED', progress: FINISHED_PROGRESS });
+    expect(finished.events.some(({ type }) => type === 'EXTRA_ROLL_GRANTED')).toBe(false);
+    expect(finished.match.currentPlayerIndex).toBe(1);
+
+    const six = rollDice(match, player.id, () => 6);
+    const finishOnSix = six.legalActions.find((action) => action.type === 'MOVE_PAWN' && action.pawnId === pawn.id)!;
+    expect(executeAction(six.match, player.id, finishOnSix).events.filter(({ type }) => type === 'EXTRA_ROLL_GRANTED')).toEqual([
+      { type: 'EXTRA_ROLL_GRANTED', playerId: player.id, reason: 'SIX' },
+    ]);
+
+    // Older saves could be pending selection of a short move inside the lane.
+    const restored = deserializeMatch(serializeMatch({ ...nextTurn, status: 'SELECT_PAWN', diceValue: 1 }));
+    expect(restored).toMatchObject({ status: 'ROLL_DICE', diceValue: null, currentPlayerIndex: 1 });
+    expect(restored.players[0].pawns[0].progress).toBe(FINISHED_PROGRESS - 3);
+  });
+
+  it('imprisons a pawn captured on a star square and passes the turn after a non-six', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
       rulesetId: 'AFRICAN',
@@ -80,11 +128,11 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     expect(captured.state).toBe('PRISONER');
     expect(captured.progress).toBe(-1);
     expect(captured.prisonCampOwnerId).toBe(p1);
-    // Grants 1 extra roll
-    expect(res.match.currentPlayerIndex).toBe(0);
+    expect(res.events.some((e) => e.type === 'EXTRA_ROLL_GRANTED')).toBe(false);
+    expect(res.match.currentPlayerIndex).toBe(1);
   });
 
-  it('R-13..17: two allied pawns form a blockade that blocks enemy passage, landing, exit, and release, and dissolves when 1 leaves', () => {
+  it('R-13..17: an enemy blockade blocks passage, landing and exit, and dissolves when one pawn leaves', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
       rulesetId: 'AFRICAN',
@@ -130,6 +178,54 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     expect(capRes.match.players[1].pawns[0].state).toBe('PRISONER');
   });
 
+  it('blocks crossing an allied stack but allows joining it and moving off on a later roll', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0,
+      players: [{ name: 'Alice', color: 'RED', type: 'HUMAN' }, { name: 'Bob', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const [player, opponent] = match.players;
+    const [mover, first, second] = player.pawns;
+    Object.assign(mover, { state: 'TRACK', progress: 2 });
+    for (const pawn of [first, second]) Object.assign(pawn, { state: 'TRACK', progress: 5 });
+
+    const crossing = rollDice(match, player.id, () => 4);
+    expect(crossing.legalActions.some(({ pawnId }) => pawnId === mover.id)).toBe(false);
+    expect(() => executeAction(crossing.match, player.id, {
+      type: 'MOVE_PAWN', pawnId: mover.id, fromProgress: 2, toProgress: 6,
+    })).toThrow('illegal pawn move');
+
+    const entry = rollDice(match, player.id, () => 3);
+    const join = entry.legalActions.find((action) => action.pawnId === mover.id)!;
+    const joined = executeAction(entry.match, player.id, join).match;
+    expect(joined.players[0].pawns.slice(0, 3).map(({ progress }) => progress)).toEqual([5, 5, 5]);
+
+    const nextTurn = rollDice(joined, opponent.id, () => 1).match;
+    const rolled = rollDice(nextTurn, player.id, () => 2);
+    const leave = rolled.legalActions.find((action) => action.pawnId === mover.id)!;
+    const moved = executeAction(rolled.match, player.id, leave).match;
+    expect(moved.players[0].pawns.slice(0, 3).map(({ progress }) => progress)).toEqual([7, 5, 5]);
+  });
+
+  it('passes the turn when an old saved six is now blocked by an allied stack', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0,
+      players: [{ name: 'Alice', color: 'RED', type: 'HUMAN' }, { name: 'Bob', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const [player, opponent] = match.players;
+    const [mover, first, second, finished] = player.pawns;
+    Object.assign(mover, { state: 'TRACK', progress: 0 });
+    for (const pawn of [first, second]) Object.assign(pawn, { state: 'TRACK', progress: 3 });
+    Object.assign(finished, { state: 'FINISHED', progress: FINISHED_PROGRESS });
+    for (const pawn of opponent.pawns.slice(0, 2)) Object.assign(pawn, { state: 'TRACK', progress: 47 });
+
+    const oldSave = serializeMatch({ ...match, status: 'SELECT_PAWN', diceValue: 6, consecutiveSixes: 1 })
+      .replace(',"blockadesBlockAlliedPassage":true', '');
+    const restored = deserializeMatch(oldSave);
+    expect(restored.rules.blockadesBlockAlliedPassage).toBe(true);
+    expect(restored).toMatchObject({ status: 'ROLL_DICE', diceValue: null, currentPlayerIndex: 1, consecutiveSixes: 0 });
+    expect(restored.players[0].pawns).toEqual(match.players[0].pawns);
+  });
+
   it('R-18..22: a six releases a prisoner to base and a later six lets it exit and capture', () => {
     const match = createMatch({
       playMode: 'SINGLE_DEVICE',
@@ -172,7 +268,9 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     const exited = executeAction(reroll.match, p1, exitAction);
     expect(exited.match.players[0].pawns[0].progress).toBe(0);
     expect(exited.match.players[1].pawns[0].prisonCampOwnerId).toBe(p1);
-    expect(exited.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toHaveLength(1);
+    expect(exited.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toEqual([
+      { type: 'EXTRA_ROLL_GRANTED', playerId: p1, reason: 'SIX' },
+    ]);
   });
 
   it('R-11 & R-31: player wins with 4 finished pawns even with 0 captures', () => {

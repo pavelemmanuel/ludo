@@ -20,7 +20,7 @@ function scoreAction(
     action.type === 'MOVE_PAWN' ? action.toProgress : action.targetProgress;
   const targetBoardIdx =
     targetProgress < HOME_PATH_START_PROGRESS
-      ? getBoardIndex(player.color, targetProgress)
+      ? getBoardIndex(pawn.color, targetProgress)
       : null;
 
   // 1. Finishing a pawn is highest priority
@@ -33,7 +33,7 @@ function scoreAction(
   // 2. Check capture opportunity
   if (targetBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(targetBoardIdx, match.rules)) {
     const occupants = getPawnsAtBoardIndex(match, targetBoardIdx);
-    const enemies = occupants.filter((p) => p.color !== player.color);
+    const enemies = occupants.filter((p) => p.ownerId !== player.id);
     if (enemies.length === 1) {
       score += match.rules.captureAction === 'IMPRISON_IN_CAMP' ? 160 : 140;
     }
@@ -53,7 +53,7 @@ function scoreAction(
     }
     if (match.rules.blockadesEnabled) {
       const occupants = getPawnsAtBoardIndex(match, targetBoardIdx);
-      const allies = occupants.filter((p) => p.color === player.color);
+      const allies = occupants.filter((p) => p.color === pawn.color);
       if (allies.length >= 1) {
         score += 75; // Forms a blockade!
       }
@@ -63,8 +63,8 @@ function scoreAction(
   if (difficulty === 'AI_HARD') {
     // Evaluate risk of leaving an allied blockade or landing within 1..6 steps ahead of an enemy pawn
     if (action.type === 'MOVE_PAWN' && pawn.progress < HOME_PATH_START_PROGRESS) {
-      const fromIdx = getBoardIndex(player.color, pawn.progress);
-      if (fromIdx !== null && hasColorBlockadeAt(match, fromIdx, player.color)) {
+      const fromIdx = getBoardIndex(pawn.color, pawn.progress);
+      if (fromIdx !== null && hasColorBlockadeAt(match, fromIdx, pawn.color)) {
         score -= 40; // Prefer not breaking a 2-pawn blockade unless high reward
       }
     }
@@ -73,7 +73,7 @@ function scoreAction(
       for (let dist = 1; dist <= 6; dist++) {
         const behindIdx = (targetBoardIdx - dist + 52) % 52;
         const behindOccupants = getPawnsAtBoardIndex(match, behindIdx);
-        if (behindOccupants.some((p) => p.color !== player.color)) {
+        if (behindOccupants.some((p) => p.ownerId !== player.id)) {
           score -= 25;
         }
       }

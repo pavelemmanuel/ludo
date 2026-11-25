@@ -50,7 +50,7 @@ Players can select the **African Ludo** ruleset when creating a match (in either
 
 1. **Given** an African Ludo match, **When** a pawn lands on a main-track square (including start and star squares) occupied by exactly one opponent pawn, **Then** the opponent pawn is captured, enters the `PRISONER` state, and is placed in the capturing player's prison camp.
 2. **Given** a player has one or more pawns in enemy prison camps, **When** that player rolls a 6, **Then** they may choose to release one of their prisoners from any enemy prison camp onto their own color's start square (consuming the 6 and granting an extra roll).
-3. **Given** a player attempts to exit a pawn from base, **When** the start square contains a single opponent pawn, **Then** that opponent pawn is captured and imprisoned in the exiting player's camp (granting only one extra roll total); **When** the start square contains an enemy blockade, **Then** that exit is forbidden.
+3. **Given** a player rolls a 6 to exit a pawn from base, **When** the start square contains a single opponent pawn, **Then** the opponent is imprisoned and the 6 grants one extra roll. An enemy blockade prevents the exit.
 4. **Given** two or more allied pawns occupy the same main-track square, **When** an opponent pawn attempts to land on, pass through, or capture that square, **Then** the move is illegal and blocked; **When** one allied pawn leaves leaving only one pawn behind, **Then** the blockade dissolves and the remaining pawn becomes capturable.
 5. **Given** a player has 0 captures but moves all 4 of their pawns to the center, **When** the 4th pawn reaches the center, **Then** that player immediately wins the game.
 
@@ -108,7 +108,7 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 
 ### Edge Cases
 
-- **No legal moves available**: When a player rolls and no pawn can exit, be released, or move legally (including when all active moves exceed the exact center distance or are blocked by enemy blockades), the roll is forfeited and the turn resolves (granting a re-roll only if the roll was a 6 and not the 3rd consecutive 6).
+- **No legal moves available**: When a roll leaves no legal action, the turn passes to the next player regardless of the die value.
 - **Three consecutive 6s**: If a player rolls 6, then 6, then 6 in the same turn, the 3rd 6 is cancelled without moving any pawn, the first two moves are preserved, and the turn immediately passes. Capture or finish bonus rolls do not increment the consecutive-6 counter.
 - **Simultaneous bonus triggers**: If a move on a 6 also results in a capture (e.g., exiting onto an isolated enemy pawn in African Ludo, or landing on an opponent with a 6), the player receives only **one** extra roll, never stacked multiple rolls.
 - **Victory priority over bonus**: If a player's 4th pawn reaches the center, the game immediately verifies victory and ends the match (or assigns rank in Full Ranking mode) before granting any finish extra roll.
@@ -124,8 +124,9 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 #### Game Modes, Platforms & Setup
 - **FR-001**: The application MUST run natively on both iOS and Android devices and adapt its layout to both smartphone and tablet screen sizes (and portrait/landscape orientations on tablets).
 - **FR-002**: The application MUST provide two play modes: **Single-Device (Pass-and-Play)** on one device and **LAN Multiplayer** across 2 to 4 devices on the same local network without requiring internet access.
-- **FR-003**: Both Single-Device and LAN modes MUST allow the host/creator to select **Standard Ludo**, **African Ludo**, or **Custom Ludo** before starting. Custom Ludo exposes base exit, safe squares, blockades, capture and prison behavior, extra rolls, the third-six penalty, exact finish, win condition, and turn timer. The host applies and shares these options in LAN matches.
+- **FR-003**: Both Single-Device and LAN modes MUST allow the host/creator to select **Standard Ludo**, **African Ludo**, or **Custom Ludo** before starting. Custom Ludo exposes base exit, safe squares, blockades, capture and prison behavior, extra rolls, the third-six penalty, exact finish, direct finish from the colored lane, win condition, and turn timer. The host applies and shares these options in LAN matches.
 - **FR-004**: A match MUST support 2 to 4 players, assigning each player a unique color (Red, Blue, Yellow, or Green), 4 pawns, a private base, a color-specific start square spaced 13 squares apart on the 52-square main track, and a private 5-square home path leading to the center finish zone.
+- **FR-004a**: Two-color duel is available with any ruleset for exactly two players. One owns Red and Yellow and the other Green and Blue. Each player takes one turn and can spend the roll on either color. Pawns of one owner cannot capture each other. Blockades still require two pawns of the same color. A player must finish all eight pawns to win.
 - **FR-005**: In Single-Device mode, the creator MUST be able to configure each seat as Human or AI (Easy, Normal, or Hard difficulty) as long as at least one seat is Human.
 
 #### Core Turn, Dice & Movement Rules (Preset Defaults)
@@ -134,9 +135,9 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 - **FR-008**: A die value MUST be applied in full to a single legal pawn action (exit, release, or forward move) and MUST NOT be split across multiple pawns or used to move backward.
 - **FR-009**: Exiting a pawn from base MUST require rolling a 6, place the pawn on its color's start square at progress `0`, and consume the entire 6 roll.
 - **FR-010**: Rolling a 6 MUST grant one extra roll after the move resolves, except when a player rolls three consecutive 6s in the same turn, in which case the third 6 is cancelled and the turn immediately ends (preserving the first two moves).
-- **FR-011**: Entering the center finish zone MUST require rolling the exact remaining number of steps; overshooting the center is illegal. Finishing a pawn locks it permanently (`FINISHED`) and grants one extra roll, unless it is the player's 4th finished pawn.
+- **FR-011**: By default, entering the center requires the exact remaining steps. Finishing a pawn locks it permanently (`FINISHED`). Standard Ludo grants an extra roll for finishing a pawn unless it is the player's fourth; Custom Ludo can toggle this bonus.
 - **FR-012**: Victory MUST be checked immediately after every move; the first player to finish all 4 pawns wins immediately in Classic win mode (or takes the next rank in optional Full Ranking mode and is excluded from subsequent turns).
-- **FR-013**: When a player rolls and has multiple legal actions, the UI MUST highlight all legal options and let the player choose; when only one legal action exists, the system may auto-select it (configurable) or highlight it clearly; when zero legal actions exist, the roll is lost and the turn resolves.
+- **FR-013**: The game MUST play a sole legal action automatically after presenting the die result. With multiple legal actions, the UI MUST let the player choose. With no legal actions, the turn passes to the next player, including on a six.
 
 #### Standard Ludo Ruleset (`rules.md`)
 - **FR-014**: In Standard Ludo, the 52-square main track MUST include 8 protected squares (the 4 start squares and 4 star-marked squares) where captures are forbidden and multiple colors may coexist.
@@ -146,11 +147,15 @@ In Single-Device mode, a solo player or small group can fill remaining seats wit
 #### African Ludo Ruleset (`rules-ci.md`)
 - **FR-017**: In African Ludo, NO squares on the 52-square main track (including start squares and star squares) MUST be protected from capture.
 - **FR-018**: In African Ludo, each player MUST have a visible Prison Camp distinct from their base, displaying captured opponent pawns with their original owner's color.
-- **FR-019**: In African Ludo, landing on a main-track square occupied by exactly one opponent pawn MUST capture that pawn into the `PRISONER` state and place it in the capturing player's Prison Camp, granting one non-cumulative extra roll.
+- **FR-019**: In African Ludo, landing on a main-track square occupied by exactly one opponent pawn MUST capture that pawn into the `PRISONER` state and place it in the capturing player's Prison Camp. The capture grants no extra roll.
 - **FR-020**: In African Ludo, two or more allied pawns occupying the same main-track square MUST form a **Blockade** that prevents opponent pawns from landing on, passing through, or capturing any pawn on that square. Blockades MUST dissolve automatically when fewer than 2 allied pawns remain on the square. Blockades apply only on the main track, not in private home paths.
+- **FR-020a**: In African Ludo, an allied pawn cannot pass through its own blockade. It may land on the square to join the stack and depart on a later legal roll. Custom Ludo can toggle this rule when blockades are enabled.
+- **FR-020b**: In every mode with blockades, a move cannot form a blockade on the start square of an opponent who has neither finished nor forfeited. One pawn can occupy the square. A blockade present in an older save continues to apply until it dissolves.
 - **FR-021**: In African Ludo, rolling a 6 MUST allow the active player to release one of their `PRISONER` pawns (from any enemy Prison Camp) to the owner's base (progress `-1`), consuming the 6 and granting one non-cumulative extra roll.
-- **FR-022**: In African Ludo, exiting from base onto the player's start square MUST be forbidden if an enemy blockade occupies that start square, and MUST capture & imprison an isolated opponent pawn occupying that start square (granting only one extra roll total).
+- **FR-022**: In African Ludo, an enemy blockade at the start square prevents a base exit. Exiting onto an isolated opponent pawn captures and imprisons that pawn. The 6 grants one extra roll.
 - **FR-023**: In African Ludo, winning MUST NOT require any captures; the first player to move all 4 pawns to `FINISHED` wins even with zero captures.
+- **FR-023a**: In African Ludo, the entry roll places a pawn on the corresponding square of its home lane. From that square, the pawn may only move on a roll that takes it exactly to the center in one move.
+- **FR-023b**: In African Ludo, reaching the center grants no extra roll. A valid six still grants its regular extra roll if the player has not finished.
 
 #### LAN Multiplayer
 - **FR-024**: In LAN mode, a host device MUST be able to create a local lobby, broadcast/advertise its presence on the local network, and display a room code / local connection address for manual fallback joining.

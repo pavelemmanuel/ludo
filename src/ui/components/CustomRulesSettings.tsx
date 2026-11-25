@@ -18,7 +18,19 @@ export function CustomRulesSettings({ t, value, onChange }: {
     <View>
       <RuleSwitch label={labels.exitOnSix} enabled={rules.exitRoll !== null} onChange={(enabled) => onChange({ exitRoll: enabled ? 6 : null })} />
       <RuleSwitch label={labels.safeSquares} enabled={rules.safeSquaresEnabled} onChange={(safeSquaresEnabled) => onChange({ safeSquaresEnabled })} />
-      <RuleSwitch label={labels.blockades} enabled={rules.blockadesEnabled} onChange={(blockadesEnabled) => onChange({ blockadesEnabled })} />
+      <RuleSwitch
+        label={labels.blockades}
+        description={rules.blockadesEnabled ? t.blockadeStartSquareRule : undefined}
+        enabled={rules.blockadesEnabled}
+        onChange={(blockadesEnabled) => onChange({ blockadesEnabled })}
+      />
+      {rules.blockadesEnabled && (
+        <RuleSwitch
+          label={labels.blockadesBlockAlliedPassage}
+          enabled={rules.blockadesBlockAlliedPassage}
+          onChange={(blockadesBlockAlliedPassage) => onChange({ blockadesBlockAlliedPassage })}
+        />
+      )}
       <RuleSwitch label={labels.captures} enabled={captures} onChange={(enabled) => onChange({ captureAction: enabled ? 'RETURN_TO_BASE' : 'NONE' })} />
       {captures && (
         <RuleSwitch
@@ -32,7 +44,15 @@ export function CustomRulesSettings({ t, value, onChange }: {
         <RuleSwitch label={labels.extraRollOnCapture} enabled={rules.extraRollOnCapture} onChange={(extraRollOnCapture) => onChange({ extraRollOnCapture })} />
       )}
       <RuleSwitch label={labels.extraRollOnFinish} enabled={rules.extraRollOnFinish} onChange={(extraRollOnFinish) => onChange({ extraRollOnFinish })} />
-      <RuleSwitch label={labels.exactFinish} enabled={rules.exactFinishRequired} onChange={(exactFinishRequired) => onChange({ exactFinishRequired })} />
+      <RuleSwitch
+        label={labels.directFinishFromLane}
+        description={t.directFinishFromLaneDescription}
+        enabled={rules.directFinishFromLane}
+        onChange={(directFinishFromLane) => onChange({ directFinishFromLane })}
+      />
+      {!rules.directFinishFromLane && (
+        <RuleSwitch label={labels.exactFinish} enabled={rules.exactFinishRequired} onChange={(exactFinishRequired) => onChange({ exactFinishRequired })} />
+      )}
     </View>
   );
 }
