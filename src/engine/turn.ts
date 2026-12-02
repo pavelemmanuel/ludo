@@ -10,7 +10,7 @@ import {
   HOME_PATH_START_PROGRESS,
   isProtectedSquare,
 } from './rulesets';
-import { GameEvent, LegalAction, Match } from './types';
+import { GameEvent, LegalAction, Match, Pawn, TurnAction } from './types';
 
 function updateDeadline(match: Match): void {
   match.turnDeadlineMs =
@@ -30,6 +30,7 @@ export function advanceToNextActivePlayer(match: Match, events: GameEvent[] = []
       break;
     }
   }
+  discardPendingTurn(match);
   match.currentPlayerIndex = nextIdx;
   match.diceValue = null;
   match.consecutiveSixes = 0;
@@ -40,6 +41,31 @@ export function advanceToNextActivePlayer(match: Match, events: GameEvent[] = []
     type: 'TURN_ENDED',
     nextPlayerId: match.players[nextIdx].id,
   });
+}
+
+function discardPendingTurn(match: Match): void {
+  if (match.pendingTurn) {
+    match.players[match.currentPlayerIndex].pawns = match.pendingTurn.startingPawns;
+    delete match.pendingTurn;
+  }
+}
+
+function cancelTurn(match: Match, events: GameEvent[]): void {
+  events.push({ type: 'TURN_CANCELLED' });
+  advanceToNextActivePlayer(match, events);
+}
+
+function isFinishAction(action: LegalAction): boolean {
+  return action.type === 'MOVE_PAWN' && action.toProgress === FINISHED_PROGRESS;
+}
+
+export function canPassTurn(match: Match, actions = getLegalActions(match)): boolean {
+  return match.rules.rulesetId === 'AFRICAN' && match.status === 'SELECT_PAWN' &&
+    actions.length > 0 && actions.every(isFinishAction);
+}
+
+export function getForcedAction(match: Match, actions = getLegalActions(match)): LegalAction | undefined {
+  if (actions.length === 1 && !canPassTurn(match, actions)) return actions[0];
 }
 
 function checkActivePlayersRemaining(match: Match): number {
@@ -97,9 +123,25 @@ export function rollDice(
     cancelledByThirdSix: false,
   });
 
+  if (match.rules.rulesetId === 'AFRICAN') {
+    match.pendingTurn ??= { dice: [], startingPawns: currentPlayer.pawns.map((pawn) => ({ ...pawn })) };
+    match.pendingTurn.dice.push(value);
+    if (value === 6 && match.rules.extraRollOnSix) {
+      match.diceValue = null;
+      updateDeadline(match);
+      events.push({ type: 'EXTRA_ROLL_GRANTED', playerId, reason: 'SIX' });
+      return { match, events, legalActions: [] };
+    }
+    match.diceValue = match.pendingTurn.dice[0];
+  }
+
   const legalActions = getLegalActions(match);
   if (legalActions.length === 0) {
-    advanceToNextActivePlayer(match, events);
+    if (match.pendingTurn && match.pendingTurn.dice.length > 1) {
+      cancelTurn(match, events);
+    } else {
+      advanceToNextActivePlayer(match, events);
+    }
     return { match, events, legalActions: [] };
   }
 
@@ -110,9 +152,10 @@ export function rollDice(
 
 export function rollWithForcedMove(match: Match, playerId: string, rng?: () => number): { match: Match; events: GameEvent[] }[] {
   const { legalActions, ...rolled } = rollDice(match, playerId, rng);
-  if (legalActions.length === 1) {
+  const forced = getForcedAction(rolled.match, legalActions);
+  if (forced) {
     // Keep separate snapshots so the board waits for the die before animating the move.
-    return [rolled, executeAction(rolled.match, playerId, legalActions[0])];
+    return [rolled, executeAction(rolled.match, playerId, forced)];
   }
   return [rolled];
 }
@@ -120,7 +163,7 @@ export function rollWithForcedMove(match: Match, playerId: string, rng?: () => n
 export function executeAction(
   inputMatch: Match,
   playerId: string,
-  action: LegalAction
+  action: TurnAction
 ): { match: Match; events: GameEvent[] } {
   if (inputMatch.status !== 'SELECT_PAWN') {
     throw new Error(`Cannot execute pawn action in status ${inputMatch.status}`);
@@ -131,6 +174,16 @@ export function executeAction(
   }
 
   const legalActions = getLegalActions(inputMatch);
+  if (action.type === 'PASS_TURN') {
+    if (!canPassTurn(inputMatch, legalActions)) {
+      throw new Error('Action rejected: cannot pass this turn.');
+    }
+    const match = cloneMatch(inputMatch);
+    const events: GameEvent[] = [];
+    advanceToNextActivePlayer(match, events);
+    return { match, events };
+  }
+
   const isLegal = legalActions.some(
     (a) =>
       a.type === action.type &&
@@ -145,27 +198,16 @@ export function executeAction(
   const match = cloneMatch(inputMatch);
   const events: GameEvent[] = [];
   const player = match.players[match.currentPlayerIndex];
-  const pawn = player.pawns.find((p) => p.id === action.pawnId)!;
-  const rolledSix = match.diceValue === 6;
-
-  const prevBoardIdx =
-    pawn.state === 'TRACK' ? getBoardIndex(pawn.color, pawn.progress) : null;
-  const hadBlockadeBefore =
-    prevBoardIdx !== null && hasColorBlockadeAt(match, prevBoardIdx, pawn.color);
-
-  let landedBoardIdx: number | null = null;
-  let capturedAny = false;
-  let finishedPawn = false;
-
+  const pawnIndex = player.pawns.findIndex((p) => p.id === action.pawnId);
+  const pawn = player.pawns[pawnIndex];
   if (action.type === 'EXIT_BASE') {
     pawn.state = 'TRACK';
     pawn.progress = 0;
     pawn.prisonCampOwnerId = null;
-    landedBoardIdx = getBoardIndex(pawn.color, 0)!;
     events.push({
       type: 'PAWN_EXITED',
       pawnId: pawn.id,
-      boardIndex: landedBoardIdx,
+      boardIndex: getBoardIndex(pawn.color, 0)!,
     });
   } else if (action.type === 'RELEASE_PRISONER') {
     const fromCamp = pawn.prisonCampOwnerId || action.fromCampPlayerId;
@@ -184,12 +226,10 @@ export function executeAction(
 
     if (toProgress === FINISHED_PROGRESS) {
       pawn.state = 'FINISHED';
-      finishedPawn = true;
     } else if (toProgress >= HOME_PATH_START_PROGRESS) {
       pawn.state = 'HOME_PATH';
     } else {
       pawn.state = 'TRACK';
-      landedBoardIdx = getBoardIndex(pawn.color, toProgress);
     }
 
     events.push({
@@ -198,72 +238,43 @@ export function executeAction(
       fromProgress,
       toProgress,
     });
-
-    if (finishedPawn) {
-      events.push({
-        type: 'PAWN_FINISHED',
-        pawnId: pawn.id,
-      });
-    }
   }
 
-  // Check if leaving dissolved an allied blockade
-  if (
-    prevBoardIdx !== null &&
-    hadBlockadeBefore &&
-    !hasColorBlockadeAt(match, prevBoardIdx, pawn.color)
-  ) {
-    events.push({
-      type: 'BLOCKADE_DISSOLVED',
-      color: pawn.color,
-      boardIndex: prevBoardIdx,
-    });
-  }
-
-  // Check capture on main track (LUD-021..032 & R-08..09)
-  if (landedBoardIdx !== null && match.rules.captureAction !== 'NONE' && !isProtectedSquare(landedBoardIdx, match.rules)) {
-    const occupants = getPawnsAtBoardIndex(match, landedBoardIdx);
-    const enemyPawns = occupants.filter((p) => p.ownerId !== pawn.ownerId);
-
-    // Only an isolated enemy pawn can be captured.
-    if (enemyPawns.length === 1) {
-      const victim = enemyPawns[0];
-      capturedAny = true;
-      if (match.rules.captureAction === 'IMPRISON_IN_CAMP') {
-        victim.state = 'PRISONER';
-        victim.progress = -1;
-        victim.prisonCampOwnerId = player.id;
-        events.push({
-          type: 'PAWN_CAPTURED',
-          captorPawnId: pawn.id,
-          capturedPawnId: victim.id,
-          outcome: 'PRISON',
-          prisonCampOwnerId: player.id,
-        });
-      } else {
-        victim.state = 'BASE';
-        victim.progress = -1;
-        victim.prisonCampOwnerId = null;
-        events.push({
-          type: 'PAWN_CAPTURED',
-          captorPawnId: pawn.id,
-          capturedPawnId: victim.id,
-          outcome: 'BASE',
-          prisonCampOwnerId: null,
-        });
+  const pendingTurn = match.pendingTurn;
+  if (pendingTurn) {
+    pendingTurn.dice.shift();
+    if (pendingTurn.dice.length > 0) {
+      match.diceValue = pendingTurn.dice[0];
+      if (getLegalActions(match).length === 0) {
+        events.length = 0;
+        cancelTurn(match, events);
+        return { match, events };
       }
+      updateDeadline(match);
+      return { match, events };
+    }
+    delete match.pendingTurn;
+  }
+
+  const previousIndex = getBoardIndex(pawn.color, currentPlayer.pawns[pawnIndex].progress);
+  if (!pendingTurn && previousIndex !== null && hasColorBlockadeAt(inputMatch, previousIndex, pawn.color) &&
+      !hasColorBlockadeAt(match, previousIndex, pawn.color)) {
+    events.push({ type: 'BLOCKADE_DISSOLVED', color: pawn.color, boardIndex: previousIndex });
+  }
+
+  const startingPawns = pendingTurn?.startingPawns ?? currentPlayer.pawns;
+  const { capturedAny, finishedPawn } = resolvePawnEffects(match, startingPawns, events);
+  if (pendingTurn && match.rules.blockadesEnabled) {
+    resolveBlockades(startingPawns, player.pawns, events);
+  } else if (!pendingTurn) {
+    const landing = getBoardIndex(pawn.color, pawn.progress);
+    if (landing !== null && hasColorBlockadeAt(match, landing, pawn.color)) {
+      events.push({ type: 'BLOCKADE_FORMED', color: pawn.color, boardIndex: landing });
     }
   }
+  const rolledSix = !pendingTurn && match.diceValue === 6;
 
-  if (landedBoardIdx !== null && hasColorBlockadeAt(match, landedBoardIdx, pawn.color)) {
-    events.push({
-      type: 'BLOCKADE_FORMED',
-      color: pawn.color,
-      boardIndex: landedBoardIdx,
-    });
-  }
-
-  // Check victory immediately after move (LUD-050 & R-31)
+  // Check victory after resolving all dice in play.
   const allPawnsFinished = player.pawns.every((p) => p.state === 'FINISHED');
   if (allPawnsFinished && !player.hasFinished) {
     player.hasFinished = true;
@@ -320,6 +331,65 @@ export function executeAction(
   return { match, events };
 }
 
+function getBlockades(pawns: Pawn[]) {
+  const occupied = new Set<string>();
+  const blockades = new Map<string, { boardIndex: number; color: Pawn['color'] }>();
+  for (const pawn of pawns) {
+    if (pawn.state !== 'TRACK') continue;
+    const boardIndex = getBoardIndex(pawn.color, pawn.progress)!;
+    const key = `${pawn.color}:${boardIndex}`;
+    if (occupied.has(key)) blockades.set(key, { boardIndex, color: pawn.color });
+    occupied.add(key);
+  }
+  return blockades;
+}
+
+function resolveBlockades(startingPawns: Pawn[], finalPawns: Pawn[], events: GameEvent[]): void {
+  const before = getBlockades(startingPawns);
+  const after = getBlockades(finalPawns);
+  for (const [key, blockade] of before) {
+    if (!after.has(key)) events.push({ type: 'BLOCKADE_DISSOLVED', ...blockade });
+  }
+  for (const [key, blockade] of after) {
+    if (!before.has(key)) events.push({ type: 'BLOCKADE_FORMED', ...blockade });
+  }
+}
+
+function resolvePawnEffects(match: Match, startingPawns: Pawn[], events: GameEvent[]) {
+  const player = match.players[match.currentPlayerIndex];
+  let capturedAny = false;
+  let finishedPawn = false;
+  for (const [index, pawn] of player.pawns.entries()) {
+    const startingPawn = startingPawns[index];
+    if (pawn.state === 'FINISHED' && startingPawn.state !== 'FINISHED') {
+      events.push({ type: 'PAWN_FINISHED', pawnId: pawn.id });
+      finishedPawn = true;
+    }
+    if (pawn.state !== 'TRACK' || pawn.progress === startingPawn.progress) continue;
+    const landing = getBoardIndex(pawn.color, pawn.progress)!;
+    if (match.rules.captureAction === 'NONE' || isProtectedSquare(landing, match.rules)) continue;
+
+    const enemies = getPawnsAtBoardIndex(match, landing).filter((occupant) => occupant.ownerId !== player.id);
+    if (enemies.length !== 1) continue;
+
+    const [victim] = enemies;
+    const imprison = match.rules.captureAction === 'IMPRISON_IN_CAMP';
+    victim.state = imprison ? 'PRISONER' : 'BASE';
+    victim.progress = -1;
+    victim.prisonCampOwnerId = imprison ? player.id : null;
+    capturedAny = true;
+    events.push({
+      type: 'PAWN_CAPTURED',
+      captorPawnId: pawn.id,
+      capturedPawnId: victim.id,
+      outcome: imprison ? 'PRISON' : 'BASE',
+      prisonCampOwnerId: victim.prisonCampOwnerId,
+    });
+  }
+
+  return { capturedAny, finishedPawn };
+}
+
 /**
  * Forfeits a player (FR-027): removes their active pawns from the track while keeping
  * their Prison Camp intact in African Ludo so opponents can still release prisoners on a 6.
@@ -336,6 +406,7 @@ export function forfeitPlayer(
   }
 
   const player = match.players[playerIdx];
+  if (match.currentPlayerIndex === playerIdx) discardPendingTurn(match);
   player.forfeited = true;
   player.connected = false;
 
@@ -356,6 +427,7 @@ export function forfeitPlayer(
   // Check if only one active player remains
   const activePlayers = match.players.filter((p) => !p.hasFinished && !p.forfeited);
   if (activePlayers.length <= 1 && match.status !== 'GAME_OVER') {
+    discardPendingTurn(match);
     if (activePlayers.length === 1 && !match.rankings.includes(activePlayers[0].id)) {
       match.rankings.push(activePlayers[0].id);
     }
@@ -390,10 +462,8 @@ export function handleTurnTimeout(
   }
   const currentPlayer = inputMatch.players[inputMatch.currentPlayerIndex];
   if (inputMatch.status === 'SELECT_PAWN') {
-    const legal = getLegalActions(inputMatch);
-    if (legal.length === 1) {
-      return executeAction(inputMatch, currentPlayer.id, legal[0]);
-    }
+    const forced = getForcedAction(inputMatch);
+    if (forced) return executeAction(inputMatch, currentPlayer.id, forced);
   }
 
   const match = cloneMatch(inputMatch);

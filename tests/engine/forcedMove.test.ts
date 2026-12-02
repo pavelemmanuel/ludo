@@ -12,7 +12,7 @@ function createLocalMatch(rulesetId: RulesetId = 'STANDARD') {
 }
 
 describe('automatic play after a die roll', () => {
-  it.each(['STANDARD', 'AFRICAN', 'CUSTOM'] as const)('passes an unplayable six in %s even with the six bonus enabled', (rulesetId) => {
+  it.each(['STANDARD', 'CUSTOM'] as const)('passes an unplayable six in %s even with the six bonus enabled', (rulesetId) => {
     const match = createLocalMatch(rulesetId);
     const [player, next] = match.players;
     expect(match.rules.extraRollOnSix).toBe(true);
@@ -37,18 +37,22 @@ describe('automatic play after a die roll', () => {
     expect(rollWithForcedMove(match, player.id, () => 2)).toMatchObject([{ match: { status: 'ROLL_DICE', currentPlayerIndex: 1 } }]);
   });
 
-  it.each(['EXIT_BASE', 'RELEASE_PRISONER'] as const)('plays a sole %s action and keeps the six reroll', (type) => {
+  it.each(['EXIT_BASE', 'RELEASE_PRISONER'] as const)('plays a sole %s after the six reroll is collected', (type) => {
     const match = createLocalMatch('AFRICAN');
     const [player, opponent] = match.players;
     const [pawn, ...finished] = player.pawns;
-    for (const other of finished) Object.assign(other, { state: 'FINISHED', progress: FINISHED_PROGRESS });
+    const [nearHome, ...otherPawns] = finished;
+    Object.assign(nearHome, { state: 'HOME_PATH', progress: FINISHED_PROGRESS - 1 });
+    for (const other of otherPawns) Object.assign(other, { state: 'FINISHED', progress: FINISHED_PROGRESS });
     if (type === 'RELEASE_PRISONER') Object.assign(pawn, { state: 'PRISONER', prisonCampOwnerId: opponent.id });
 
-    const [rolled, moved] = rollWithForcedMove(match, player.id, () => 6);
+    const [six] = rollWithForcedMove(match, player.id, () => 6);
+    expect(six.match.players[0].pawns[0]).toEqual(pawn);
+    expect(six.events).toContainEqual({ type: 'EXTRA_ROLL_GRANTED', playerId: player.id, reason: 'SIX' });
+    const [rolled, moved] = rollWithForcedMove(six.match, player.id, () => 1);
     expect(rolled.match.players[0].pawns[0]).toEqual(pawn);
     expect(moved.events).toMatchObject([
       { type: type === 'EXIT_BASE' ? 'PAWN_EXITED' : 'PAWN_RELEASED', pawnId: pawn.id },
-      { type: 'EXTRA_ROLL_GRANTED', reason: 'SIX' },
     ]);
     expect(moved.match.players[0].pawns[0].state).toBe(type === 'EXIT_BASE' ? 'TRACK' : 'BASE');
     expect(moved.match.currentPlayerIndex).toBe(0);

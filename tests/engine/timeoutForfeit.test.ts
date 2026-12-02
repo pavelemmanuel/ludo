@@ -32,7 +32,9 @@ describe('Turn Timeout & Forfeit Rules (FR-027, FR-031)', () => {
     expect(afterForfeit.players[0].pawns[0].state).toBe('PRISONER');
     expect(afterForfeit.players[0].pawns[0].prisonCampOwnerId).toBe(p2);
 
-    const r = rollDice(afterForfeit, p1, () => 6);
+    Object.assign(afterForfeit.players[0].pawns[1], { state: 'TRACK', progress: 4 });
+    const six = rollDice(afterForfeit, p1, () => 6);
+    const r = rollDice(six.match, p1, () => 1);
     const release = r.legalActions.find((a) => a.type === 'RELEASE_PRISONER')!;
     expect(release).toBeDefined();
     const afterRelease = executeAction(r.match, p1, release).match;

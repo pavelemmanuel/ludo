@@ -1,4 +1,4 @@
-import { LegalAction, PlayerColor } from '../engine/types';
+import { TurnAction, PlayerColor } from '../engine/types';
 import { DEFAULT_LAN_PORT } from './discovery';
 import { HostServer } from './hostServer';
 import {
@@ -112,7 +112,7 @@ export class PeerClient {
     });
   }
 
-  public sendActionIntent(action: LegalAction): void {
+  public sendActionIntent(action: TurnAction): void {
     this.send({
       type: 'ACTION_INTENT',
       roomCode: this.roomCode,

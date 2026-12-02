@@ -82,7 +82,7 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({ t, onBack }) => {
               • Emprisonnement : un pion adverse isolé capturé est placé dans la prison du camp qui l’a capturé. La capture ne donne pas de relance.
             </Text>
             <Text style={styles.bullet}>
-              • Libération : un 6 ramène un prisonnier dans la base de son propriétaire et donne un lancer supplémentaire. Il faut un autre 6 pour le faire sortir de sa base.
+              • Libération : un 6 peut ramener un prisonnier dans la base de son propriétaire. Il faut un autre 6 pour le faire sortir de sa base.
             </Text>
             <Text style={styles.bullet}>
               • Barrières : 2 pions alliés ou plus sur la même case du parcours principal forment une barrière infranchissable et incapturable par les adversaires.
@@ -94,8 +94,9 @@ export const RulesScreen: React.FC<RulesScreenProps> = ({ t, onBack }) => {
             </Text>
             <Text style={styles.bullet}>• {t.directFinishFromLaneDescription}</Text>
             <Text style={styles.bullet}>• {t.africanFinishBonusRule}</Text>
+            <Text style={styles.bullet}>• {t.africanTurnRule}</Text>
             <Text style={styles.bullet}>
-              • Victoire : le premier joueur avec ses 4 pions au centre gagne immédiatement (aucune capture obligatoire).
+              • Victoire : le premier joueur qui a ses 4 pions au centre à la fin de son tour gagne.
             </Text>
           </View>
 

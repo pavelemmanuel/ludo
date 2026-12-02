@@ -76,6 +76,7 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
 
   return (
     <Pressable
+      accessibilityRole="button"
       disabled={disabled}
       onPressIn={() => {
         if (!disabled) {

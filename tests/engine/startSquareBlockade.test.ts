@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch } from '../../src/engine/moves';
+import { createMatch, getLegalActions } from '../../src/engine/moves';
 import { executeAction, rollDice } from '../../src/engine/turn';
 import type { RulesetId } from '../../src/engine/types';
 
@@ -44,9 +44,13 @@ describe('blockades on an opponent’s start square', () => {
     const landed = executeAction(rolled.match, player.id, rolled.legalActions[0]).match;
     expect(landed.players[0].pawns[0].progress).toBe(13);
 
+    Object.assign(landed.players[1].pawns[1], { state: 'TRACK', progress: 10 });
     const six = rollDice(landed, opponent.id, () => 6);
-    const exited = executeAction(six.match, opponent.id, six.legalActions[0]);
-    expect(exited.match.players[0].pawns[0]).toMatchObject({ state: 'PRISONER', prisonCampOwnerId: opponent.id });
+    const rolledAgain = rollDice(six.match, opponent.id, () => 2);
+    const exited = executeAction(rolledAgain.match, opponent.id, rolledAgain.legalActions[0]);
+    const otherMove = getLegalActions(exited.match).find(({ pawnId }) => pawnId === 'green_2')!;
+    const resolved = executeAction(exited.match, opponent.id, otherMove);
+    expect(resolved.match.players[0].pawns[0]).toMatchObject({ state: 'PRISONER', prisonCampOwnerId: opponent.id });
   });
 
   it.each(['finished', 'forfeited', 'absent', 'blockades disabled'] as const)(
@@ -68,9 +72,14 @@ describe('blockades on an opponent’s start square', () => {
     const match = setup();
     const [player] = match.players;
     Object.assign(player.pawns[0], { state: 'TRACK', progress: 0 });
-    const rolled = rollDice(match, player.id, () => 6);
+    Object.assign(player.pawns[2], { state: 'TRACK', progress: 10 });
+    const six = rollDice(match, player.id, () => 6);
+    const rolled = rollDice(six.match, player.id, () => 1);
     const exit = rolled.legalActions.find((action) => action.type === 'EXIT_BASE')!;
     const result = executeAction(rolled.match, player.id, exit);
-    expect(result.events).toContainEqual({ type: 'BLOCKADE_FORMED', color: 'RED', boardIndex: 0 });
+    expect(result.events.some(({ type }) => type === 'BLOCKADE_FORMED')).toBe(false);
+    const otherMove = getLegalActions(result.match).find(({ pawnId }) => pawnId === 'red_3')!;
+    const resolved = executeAction(result.match, player.id, otherMove);
+    expect(resolved.events).toContainEqual({ type: 'BLOCKADE_FORMED', color: 'RED', boardIndex: 0 });
   });
 });

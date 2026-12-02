@@ -103,6 +103,11 @@ export interface Translations {
   thirdSixPenaltyLabel: string;
   thirdSixPenaltyDescription: string;
   thirdSixCancelled: string;
+  africanThirdSixCancelled: string;
+  turnCancelled: string;
+  passTurn: string;
+  pendingDice: string;
+  africanTurnRule: string;
   extraRollSix: string;
   extraRollCapture: string;
   extraRollFinish: string;
@@ -148,7 +153,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     africanRulesetDesc: 'Aucune case protégée, captures sans relance, prisons et barrières (2+ pions alliés). Libération sur un 6.',
     africanAlliedBlockadeRule: 'Un pion peut rejoindre une barrière alliée en s’arrêtant sur sa case. Il peut en repartir sur un lancer ultérieur, mais il ne peut pas la franchir.',
     blockadeStartSquareRule: 'Impossible de former une barrière sur la case de sortie d’un adversaire encore en jeu. Un pion seul peut l’occuper.',
-    africanFinishBonusRule: 'L’arrivée au centre ne donne pas de relance. Un 6 valide donne sa relance habituelle.',
+    africanFinishBonusRule: 'L’arrivée au centre ne donne pas de relance.',
     directFinishFromLaneDescription: 'Une fois dans son couloir, le pion reste sur la case où il a atterri jusqu’à obtenir le résultat exact pour atteindre le centre.',
     customRuleset: 'Ludo personnalisé',
     customRulesetDesc: 'Choisissez les règles de votre partie, les relances, la condition de victoire et le chronomètre.',
@@ -227,6 +232,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     thirdSixPenaltyLabel: 'Pénalité au troisième 6',
     thirdSixPenaltyDescription: 'Désactivée par défaut. Si elle est activée, le troisième 6 consécutif annule le lancer et met fin au tour.',
     thirdSixCancelled: 'Trois 6 consécutifs ! Lancer annulé, fin du tour.',
+    africanThirdSixCancelled: 'Trois 6 consécutifs ! Tour annulé.',
+    turnCancelled: 'Tour annulé. Il faut pouvoir jouer tous les dés.',
+    passTurn: 'Passer le tour',
+    pendingDice: 'Dés en attente',
+    africanTurnRule: 'Relancez après chaque 6, puis jouez les dés dans l’ordre des lancers. Si un dé est injouable, tous les coups du tour sont annulés. Les captures dépendent de la position finale des pions. Vous pouvez passer si vos seuls coups amènent un pion au centre.',
     extraRollSix: 'Bonus 6 ! Vous gagnez une relance.',
     extraRollCapture: 'Capture réussie ! Vous gagnez une relance.',
     extraRollFinish: 'Pion arrivé au centre ! Vous gagnez une relance.',
@@ -270,7 +280,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     africanRulesetDesc: 'No safe squares or extra rolls for captures. Prisons and blockades (2+ allied pawns). Roll a six to free a prisoner.',
     africanAlliedBlockadeRule: 'A pawn can land on and join its own blockade, then leave on a later roll. It cannot jump over the blockade.',
     blockadeStartSquareRule: 'You cannot form a blockade on an active opponent’s starting square. A single pawn can occupy it.',
-    africanFinishBonusRule: 'Reaching the center grants no extra roll. A valid six still earns its usual extra roll.',
+    africanFinishBonusRule: 'Reaching the center grants no extra roll.',
     directFinishFromLaneDescription: 'Once a pawn lands in its colored lane, it stays on that square until it rolls the exact number needed to reach the center.',
     customRuleset: 'Custom Ludo',
     customRulesetDesc: 'Choose the rules, extra rolls, win condition, and turn timer for your match.',
@@ -349,6 +359,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     thirdSixPenaltyLabel: 'Third-six penalty',
     thirdSixPenaltyDescription: 'Off by default. When enabled, a third consecutive six cancels that roll and ends the turn.',
     thirdSixCancelled: 'Three consecutive 6s! Third roll cancelled, turn ends.',
+    africanThirdSixCancelled: 'Three consecutive 6s! Turn cancelled.',
+    turnCancelled: 'Turn cancelled. Every die must be playable.',
+    passTurn: 'Pass turn',
+    pendingDice: 'Pending dice',
+    africanTurnRule: 'Roll again after each six, then play the dice in the order you rolled them. If a die cannot be played, all moves that turn are undone. Captures depend on where pawns finish the turn. You can pass if your only moves would bring a pawn to the center.',
     extraRollSix: 'Rolled a 6! Extra roll granted.',
     extraRollCapture: 'Capture! Extra roll granted.',
     extraRollFinish: 'Pawn reached the center! Extra roll granted.',

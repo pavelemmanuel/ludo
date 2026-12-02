@@ -24,12 +24,13 @@ import {
   STAR_SQUARE_INDICES,
 } from '../../engine/rulesets';
 import {
+  canPassTurn,
   executeAction,
   forfeitPlayer,
   handleTurnTimeout,
   rollWithForcedMove,
 } from '../../engine/turn';
-import { GameEvent, LegalAction, Match } from '../../engine/types';
+import { GameEvent, LegalAction, Match, TurnAction } from '../../engine/types';
 import { getRulesetLabel, Translations } from '../../i18n/translations';
 import { HostServer } from '../../lan/hostServer';
 import type { HostToClientMessage } from '../../lan/protocol';
@@ -112,7 +113,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [impactCoord, setImpactCoord] = useState<[number, number] | null>(null);
   const [showGameMenu, setShowGameMenu] = useState(false);
   const [boardMove, setBoardMove] = useState<BoardMove | null>(null);
-  const [pawnFlight, setPawnFlight] = useState<PawnFlight | null>(null);
+  const [pawnFlights, setPawnFlights] = useState<PawnFlight[]>([]);
+  const pawnFlight = pawnFlights[0];
   const [pendingTurnChange, setPendingTurnChange] = useState(false);
   const moveProgress = useRef(new Animated.Value(0)).current;
   const screenRef = useRef<View>(null);
@@ -145,7 +147,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const currentPlayer = match.players[match.currentPlayerIndex];
   const isPresentingDice = dicePresentation !== null;
-  const isMovingPawn = boardMove !== null || pawnFlight !== null;
+  const isMovingPawn = boardMove !== null || pawnFlights.length > 0;
   const isUpdatingMatch = pendingMatchUpdates.length > 0;
   const legalActions =
     match.status === 'SELECT_PAWN' && !isMovingPawn && !isPresentingDice && !isUpdatingMatch
@@ -266,19 +268,23 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       feedback.playSfx('prison_lock');
       feedback.triggerHaptic('medium');
     }
-    setPawnFlight((current) => current === flight ? null : current);
+    setPawnFlights((current) => current[0] === flight ? current.slice(1) : current);
   }, []);
 
   const triggerGameEventsFeedback = (events: GameEvent[], nextMatch: Match) => {
     const durationScale = PAWN_DURATION_SCALE[pawnSpeed];
     let notice: string | null = null;
+    const flights: PawnFlight[] = [];
     for (const ev of events) {
       if (ev.type === 'DICE_ROLLED') {
-        presentDiceRoll(ev, nextMatch.status === 'SELECT_PAWN' && nextMatch.rules.extraRollOnSix);
+        const sixEarnedReroll = nextMatch.rules.rulesetId === 'AFRICAN'
+          ? events.some((event) => event.type === 'EXTRA_ROLL_GRANTED' && event.reason === 'SIX')
+          : nextMatch.status === 'SELECT_PAWN' && nextMatch.rules.extraRollOnSix;
+        presentDiceRoll(ev, sixEarnedReroll);
         if (ev.cancelledByThirdSix) {
           feedback.playTransition('tension_sixes');
           feedback.triggerHaptic('heavy');
-          notice = t.thirdSixCancelled;
+          notice = nextMatch.rules.rulesetId === 'AFRICAN' ? t.africanThirdSixCancelled : t.thirdSixCancelled;
         } else {
           feedback.triggerHaptic('selection');
         }
@@ -291,7 +297,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         const pawn = owner.pawns.find((candidate) => candidate.id === ev.pawnId)!;
         const base = getPawnBaseCoordinate(owner, pawn);
         if (ev.type === 'PAWN_RELEASED') {
-          setPawnFlight({
+          flights.push({
             kind: 'release',
             pawnId: ev.pawnId,
             color: pawn.color,
@@ -306,7 +312,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 getPawnPathCoordinate(pawn.color, ev.fromProgress + step)
               );
           const landingIndex = getBoardIndex(pawn.color, pawn.progress);
-          const landing = pawn.state === 'FINISHED'
+          const finished = events.some((event) => event.type === 'PAWN_FINISHED' && event.pawnId === pawn.id);
+          const landing = finished
             ? nextMatch.status === 'GAME_OVER' ? 'victory' : 'finish'
             : landingIndex !== null && nextMatch.rules.safeSquaresEnabled && STAR_SQUARE_INDICES.has(landingIndex)
             ? 'safe'
@@ -331,7 +338,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         if (attacker && captured && owner) {
           const boardIndex = getBoardIndex(attacker.color, attacker.progress);
           if (boardIndex !== null) {
-            setPawnFlight({
+            flights.push({
               kind: 'capture',
               pawnId: ev.capturedPawnId,
               color: captured.color,
@@ -342,6 +349,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           }
         }
       }
+      if (ev.type === 'PAWN_FINISHED' && !events.some((event) => event.type === 'PAWN_MOVED' && event.pawnId === ev.pawnId)) {
+        feedback.playSfx('peg_home_finish');
+        feedback.triggerHaptic('success');
+      }
+      if (ev.type === 'TURN_CANCELLED') {
+        notice = t.turnCancelled;
+      }
       if (ev.type === 'TURN_ENDED') {
         setPendingTurnChange(true);
       }
@@ -351,6 +365,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
     }
 
+    if (flights.length > 0) setPawnFlights(flights);
     setStatusMessage(notice);
   };
 
@@ -452,7 +467,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     return () => clearTimeout(timer);
   }, [match, isMovingPawn, isPresentingDice, isUpdatingMatch, pawnSpeed]);
 
-  const submitPawnAction = (action: LegalAction, playerId: string) => {
+  const submitPawnAction = (action: TurnAction, playerId: string) => {
     if (match.playMode === 'LAN') {
       const now = Date.now();
       if (now - lastLanActionIntentAt.current < 500) return;
@@ -497,7 +512,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     enqueueLocalRoll(currentPlayer.id);
   };
 
-  const handleSelectAction = (action: LegalAction) => {
+  const handleSelectAction = (action: TurnAction) => {
     if (
       match.status !== 'SELECT_PAWN' ||
       isMovingPawn ||
@@ -582,6 +597,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         diceValue={dicePresentation?.roll.value ?? match.diceValue}
         previousDiceValue={lastDiceByPlayer[player.id]}
         canRoll={isActive && canRoll}
+        onPassTurn={isActive && canPassTurn(match, localActions)
+          ? () => handleSelectAction({ type: 'PASS_TURN' })
+          : undefined}
         compactHeight={compactHeight}
         oppositeFacing={oppositeFacing}
         onRoll={handleRollDice}
@@ -642,7 +660,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const statusBanner = statusMessage && (
     <View style={styles.floatingStatusBanner}>
-      <Text style={styles.floatingStatusText} numberOfLines={1}>
+      <Text style={styles.floatingStatusText} accessibilityLiveRegion="polite">
         {statusMessage}
       </Text>
     </View>

@@ -1,7 +1,7 @@
 import {
   GameEvent,
   LANLobby,
-  LegalAction,
+  TurnAction,
   Match,
   PlayerColor,
 } from '../engine/types';
@@ -30,7 +30,7 @@ export type ClientToHostMessage =
       type: 'ACTION_INTENT';
       roomCode: string;
       playerId: string;
-      action: LegalAction;
+      action: TurnAction;
     }
   | {
       type: 'FORFEIT_INTENT';

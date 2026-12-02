@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch } from '../../src/engine/moves';
+import { createMatch, getLegalActions } from '../../src/engine/moves';
 import {
   COLOR_START_OFFSETS,
   FINISHED_PROGRESS,
@@ -10,7 +10,7 @@ import {
   MAIN_TRACK_LENGTH,
 } from '../../src/engine/rulesets';
 import { deserializeMatch, serializeMatch } from '../../src/engine/serializer';
-import { executeAction, rollDice } from '../../src/engine/turn';
+import { executeAction, handleTurnTimeout, rollDice, rollWithForcedMove } from '../../src/engine/turn';
 
 describe('African Ludo Ruleset (rules-ci.md)', () => {
   it.each([
@@ -79,7 +79,10 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
       const rolled = rollDice(nextTurn, player.id, () => value);
       expect(rolled.legalActions.some(({ pawnId }) => pawnId === pawn.id)).toBe(false);
       expect(rolled.match.players[0].pawns[0].progress).toBe(FINISHED_PROGRESS - 3);
-      if (value === 6) expect(rolled.legalActions).toContainEqual({ type: 'EXIT_BASE', pawnId: player.pawns[1].id, targetProgress: 0 });
+      if (value === 6) {
+        expect(rollDice(rolled.match, player.id, () => 1).legalActions)
+          .toContainEqual({ type: 'EXIT_BASE', pawnId: player.pawns[1].id, targetProgress: 0 });
+      }
     }
 
     const finishingRoll = rollDice(nextTurn, player.id, () => 3);
@@ -92,8 +95,7 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     expect(finished.match.currentPlayerIndex).toBe(1);
 
     const six = rollDice(match, player.id, () => 6);
-    const finishOnSix = six.legalActions.find((action) => action.type === 'MOVE_PAWN' && action.pawnId === pawn.id)!;
-    expect(executeAction(six.match, player.id, finishOnSix).events.filter(({ type }) => type === 'EXTRA_ROLL_GRANTED')).toEqual([
+    expect(six.events.filter(({ type }) => type === 'EXTRA_ROLL_GRANTED')).toEqual([
       { type: 'EXTRA_ROLL_GRANTED', playerId: player.id, reason: 'SIX' },
     ]);
 
@@ -153,7 +155,9 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
 
     const p1 = match.players[0].id;
     // The blockade prevents a base exit. The prisoner can still return to base.
-    const r = rollDice(match, p1, () => 6);
+    Object.assign(match.players[0].pawns[1], { state: 'HOME_PATH', progress: FINISHED_PROGRESS - 1 });
+    const six = rollDice(match, p1, () => 6);
+    const r = rollDice(six.match, p1, () => 1);
     expect(r.legalActions.map((action) => action.type)).toEqual(['RELEASE_PRISONER']);
     const released = executeAction(r.match, p1, r.legalActions[0]);
     expect(released.match.players[0].pawns[0].state).toBe('BASE');
@@ -222,8 +226,10 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
       .replace(',"blockadesBlockAlliedPassage":true', '');
     const restored = deserializeMatch(oldSave);
     expect(restored.rules.blockadesBlockAlliedPassage).toBe(true);
-    expect(restored).toMatchObject({ status: 'ROLL_DICE', diceValue: null, currentPlayerIndex: 1, consecutiveSixes: 0 });
-    expect(restored.players[0].pawns).toEqual(match.players[0].pawns);
+    expect(restored).toMatchObject({ status: 'ROLL_DICE', currentPlayerIndex: 0, pendingTurn: { dice: [6] } });
+    const cancelled = rollDice(restored, player.id, () => 1);
+    expect(cancelled.match).toMatchObject({ status: 'ROLL_DICE', diceValue: null, currentPlayerIndex: 1, consecutiveSixes: 0 });
+    expect(cancelled.match.players[0].pawns).toEqual(match.players[0].pawns);
   });
 
   it('R-18..22: a six releases a prisoner to base and a later six lets it exit and capture', () => {
@@ -246,31 +252,33 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     match.players[1].pawns[0].state = 'TRACK';
     match.players[1].pawns[0].progress = 39;
 
-    const r = rollDice(match, p1, () => 6);
-    const releaseAction = r.legalActions.find((a) => a.type === 'RELEASE_PRISONER')!;
-    expect(releaseAction).toBeDefined();
+    Object.assign(match.players[0].pawns[1], { state: 'TRACK', progress: 10 });
+    let rolling = match;
+    for (const value of [6, 6, 5]) {
+      const rolled = rollDice(rolling, p1, () => value);
+      expect(rolled.match.players[0].pawns).toEqual(match.players[0].pawns);
+      if (value === 6) {
+        expect(rolled.legalActions).toEqual([]);
+        expect(rolled.events).toContainEqual({ type: 'EXTRA_ROLL_GRANTED', playerId: p1, reason: 'SIX' });
+      }
+      rolling = rolled.match;
+    }
 
-    const res = executeAction(r.match, p1, releaseAction);
-    const releasedPawn = res.match.players[0].pawns[0];
-    expect(releasedPawn.state).toBe('BASE');
-    expect(releasedPawn.progress).toBe(-1);
-    expect(releasedPawn.prisonCampOwnerId).toBeNull();
-    expect(res.match.players[1].pawns[0].state).toBe('TRACK');
-    expect(res.events.some((event) => event.type === 'PAWN_CAPTURED')).toBe(false);
+    const releaseAction = getLegalActions(rolling).find((a) => a.type === 'RELEASE_PRISONER')!;
+    const released = executeAction(rolling, p1, releaseAction);
+    expect(released.match.players[0].pawns[0]).toMatchObject({ state: 'BASE', progress: -1, prisonCampOwnerId: null });
 
-    // Only ONE extra roll granted (R-22)
-    expect(res.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toHaveLength(1);
-    expect(res.match.currentPlayerIndex).toBe(0);
-
-    expect(rollDice(res.match, p1, () => 5).legalActions).toHaveLength(0);
-    const reroll = rollDice(res.match, p1, () => 6);
-    const exitAction = reroll.legalActions.find((a) => a.type === 'EXIT_BASE' && a.pawnId === releasedPawn.id)!;
-    const exited = executeAction(reroll.match, p1, exitAction);
+    const exitAction = getLegalActions(released.match).find((a) => a.type === 'EXIT_BASE' && a.pawnId === releaseAction.pawnId)!;
+    const exited = executeAction(released.match, p1, exitAction);
     expect(exited.match.players[0].pawns[0].progress).toBe(0);
-    expect(exited.match.players[1].pawns[0].prisonCampOwnerId).toBe(p1);
-    expect(exited.events.filter((e) => e.type === 'EXTRA_ROLL_GRANTED')).toEqual([
-      { type: 'EXTRA_ROLL_GRANTED', playerId: p1, reason: 'SIX' },
-    ]);
+    expect(exited.match.players[1].pawns[0].state).toBe('TRACK');
+    expect(exited.events.some((event) => event.type === 'PAWN_CAPTURED')).toBe(false);
+
+    const otherMove = getLegalActions(exited.match).find(({ pawnId }) => pawnId === 'red_2')!;
+    const finished = executeAction(exited.match, p1, otherMove);
+    expect(finished.match.players[1].pawns[0]).toMatchObject({ state: 'PRISONER', prisonCampOwnerId: p1 });
+    expect(finished.events).toContainEqual(expect.objectContaining({ type: 'PAWN_CAPTURED', captorPawnId: 'red_1' }));
+    expect(finished.match.currentPlayerIndex).toBe(1);
   });
 
   it('R-11 & R-31: player wins with 4 finished pawns even with 0 captures', () => {
@@ -296,4 +304,88 @@ describe('African Ludo Ruleset (rules-ci.md)', () => {
     expect(res.match.status).toBe('GAME_OVER');
     expect(res.match.rankings[0]).toBe(p1);
   });
+
+  it('lets a human play or decline the sole move to the center, including after a save or a timeout', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0,
+      players: [{ name: 'Red', color: 'RED', type: 'HUMAN' }, { name: 'Green', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const { id, pawns } = match.players[0];
+    Object.assign(pawns[0], { state: 'HOME_PATH', progress: FINISHED_PROGRESS - 2 });
+
+    const updates = rollWithForcedMove(match, id, () => 2);
+    expect(updates).toHaveLength(1);
+    const resumed = deserializeMatch(serializeMatch(updates[0].match));
+    expect(resumed.status).toBe('SELECT_PAWN');
+    const passed = executeAction(resumed, id, { type: 'PASS_TURN' });
+    expect(passed.match.currentPlayerIndex).toBe(1);
+    expect(passed.match.players[0].pawns).toEqual(pawns);
+    expect(handleTurnTimeout(resumed).match.players[0].pawns).toEqual(pawns);
+    expect(executeAction(resumed, id, getLegalActions(resumed)[0]).match.players[0].pawns[0].state).toBe('FINISHED');
+  });
+
+  it('leaves the opponent on the board when the attacking pawn moves on after landing on it', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0,
+      players: [{ name: 'Red', color: 'RED', type: 'HUMAN' }, { name: 'Green', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const [player, opponent] = match.players;
+    Object.assign(player.pawns[0], { state: 'TRACK', progress: 10 });
+    Object.assign(opponent.pawns[0], { state: 'TRACK', progress: 3 });
+
+    const six = rollDice(match, player.id, () => 6);
+    expect(six.legalActions).toEqual([]);
+    const rolled = rollDice(six.match, player.id, () => 3);
+    const action = rolled.legalActions.find(({ pawnId }) => pawnId === 'red_1')!;
+    const moved = executeAction(rolled.match, player.id, action);
+    expect(moved.match.players[0].pawns[0].progress).toBe(16);
+    expect(moved.match.players[1].pawns[0].state).toBe('TRACK');
+    expect(moved.events.some(({ type }) => type === 'PAWN_CAPTURED')).toBe(false);
+
+    const resumed = deserializeMatch(serializeMatch(moved.match));
+    const finished = executeAction(resumed, player.id, getLegalActions(resumed)[0]);
+    expect(finished.match.players[0].pawns[0].progress).toBe(19);
+    expect(finished.match.players[1].pawns).toEqual(opponent.pawns);
+    expect(finished.events.some(({ type }) => type === 'PAWN_CAPTURED')).toBe(false);
+  });
+
+  it('undoes all pawn changes when the last die cannot be played', () => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0,
+      players: [{ name: 'Red', color: 'RED', type: 'HUMAN' }, { name: 'Green', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const [player] = match.players;
+    Object.assign(player.pawns[0], { state: 'TRACK', progress: FINISHED_PROGRESS - 7 });
+    const six = rollDice(match, player.id, () => 6);
+    const two = rollDice(six.match, player.id, () => 2);
+    const action = two.legalActions.find(({ pawnId }) => pawnId === 'red_1')!;
+    const cancelled = executeAction(two.match, player.id, action);
+    expect(cancelled.events).toEqual([{ type: 'TURN_CANCELLED' }, { type: 'TURN_ENDED', nextPlayerId: match.players[1].id }]);
+    expect(cancelled.match.currentPlayerIndex).toBe(1);
+    expect(cancelled.match.pendingTurn).toBeUndefined();
+    expect(cancelled.match.players).toEqual(match.players);
+  });
+
+
+  it.each([false, true])('applies the third-six penalty only when enabled (%s)', (thirdSixPenaltyEnabled) => {
+    const match = createMatch({
+      playMode: 'SINGLE_DEVICE', rulesetId: 'AFRICAN', startingPlayerIndex: 0, thirdSixPenaltyEnabled,
+      players: [{ name: 'Red', color: 'RED', type: 'HUMAN' }, { name: 'Green', color: 'GREEN', type: 'HUMAN' }],
+    });
+    const [player] = match.players;
+    const first = rollDice(match, player.id, () => 6);
+    const second = rollDice(first.match, player.id, () => 6);
+    const third = rollDice(second.match, player.id, () => 6);
+    expect(third.match.players).toEqual(match.players);
+    expect(third.events[0]).toMatchObject({ type: 'DICE_ROLLED', cancelledByThirdSix: thirdSixPenaltyEnabled });
+    if (thirdSixPenaltyEnabled) {
+      expect(third.match.currentPlayerIndex).toBe(1);
+      expect(third.match.pendingTurn).toBeUndefined();
+    } else {
+      const fourth = rollDice(third.match, player.id, () => 6);
+      expect(fourth.match.pendingTurn?.dice).toEqual([6, 6, 6, 6]);
+      expect(fourth.match.status).toBe('ROLL_DICE');
+    }
+  });
+
 });

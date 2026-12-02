@@ -64,10 +64,10 @@ describe('Standard Ludo Ruleset (rules.md)', () => {
     expect(executed.match.consecutiveSixes).toBe(1);
   });
 
-  it.each(['STANDARD', 'AFRICAN'] as const)('keeps the turn through four sixes by default in %s', (rulesetId) => {
+  it('keeps the turn through four sixes by default', () => {
     let match = createMatch({
       playMode: 'SINGLE_DEVICE',
-      rulesetId,
+      rulesetId: 'STANDARD',
       startingPlayerIndex: 0,
       players: [
         { name: 'Alice', color: 'RED', type: 'HUMAN' },

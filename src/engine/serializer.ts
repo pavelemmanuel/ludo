@@ -1,6 +1,6 @@
 import { getLegalActions } from './moves';
 import { AFRICAN_RULESET, HOME_PATH_START_PROGRESS, normalizeRulesetId } from './rulesets';
-import { advanceToNextActivePlayer, executeAction } from './turn';
+import { advanceToNextActivePlayer, executeAction, getForcedAction } from './turn';
 import { Match } from './types';
 
 const PROGRESS_VERSION = 2;
@@ -35,9 +35,17 @@ export function deserializeMatch(raw: string): Match {
       }
     }
   }
-  if (match.status === 'SELECT_PAWN') {
+  if (match.status === 'SELECT_PAWN' && !match.pendingTurn) {
+    const player = match.players[match.currentPlayerIndex];
+    if (match.rules.rulesetId === 'AFRICAN' && match.diceValue === 6 && match.rules.extraRollOnSix) {
+      match.pendingTurn = { dice: [6], startingPawns: player.pawns.map((pawn) => ({ ...pawn })) };
+      match.diceValue = null;
+      match.status = 'ROLL_DICE';
+      return match;
+    }
     const actions = getLegalActions(match);
-    if (actions.length === 1) return executeAction(match, match.players[match.currentPlayerIndex].id, actions[0]).match;
+    const forced = getForcedAction(match, actions);
+    if (forced) return executeAction(match, player.id, forced).match;
     // An older save can be waiting on moves that are no longer legal.
     if (actions.length === 0) advanceToNextActivePlayer(match);
   }

@@ -13,6 +13,7 @@ import { InteractiveDice } from './InteractiveDice';
 import { PawnArtwork } from './PawnToken';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PrisonCamp, PrisonFlightSlot } from './PrisonCamp';
+import { TactileButton } from './TactileButton';
 
 interface PlayerSeatProps {
   player: Player;
@@ -26,6 +27,7 @@ interface PlayerSeatProps {
   compactHeight?: boolean;
   oppositeFacing?: boolean;
   onRoll: () => void;
+  onPassTurn?: () => void;
   remainingSeconds: number | null;
   t: Translations;
   legalActions: LegalAction[];
@@ -56,7 +58,7 @@ function EmptyDie({ controls }: { controls: ControlStyle }) {
 
 export function PlayerSeat({
   player, isActive, match, isRolling, showSixBonus, diceValue, previousDiceValue,
-  canRoll, compactHeight = false, oppositeFacing = false, onRoll, remainingSeconds, t, legalActions, onSelectAction, flightSlot,
+  canRoll, compactHeight = false, oppositeFacing = false, onRoll, onPassTurn, remainingSeconds, t, legalActions, onSelectAction, flightSlot,
 }: PlayerSeatProps) {
   const { appearance: { controls } } = usePawnPreferences();
   const [seatWidth, setSeatWidth] = useState(0);
@@ -70,6 +72,9 @@ export function PlayerSeat({
   const portraitRadius = controls === 'crest' || controls === 'meadow'
     ? portraitSize / 2
     : controls === 'console' ? 4 : theme.radius;
+
+  const pendingDice = isActive ? match.pendingTurn?.dice : undefined;
+  const queuedDice = match.status === 'SELECT_PAWN' && !isRolling ? pendingDice?.slice(1) : pendingDice;
 
   return (
     <View style={[styles.seat, compactHeight && styles.shortSeat, oppositeFacing && styles.oppositeSeat, player.forfeited && styles.forfeited]}>
@@ -123,6 +128,15 @@ export function PlayerSeat({
               ))}
             </View>
           )}
+          {!!queuedDice?.length && (
+            <Text
+              accessibilityLabel={`${t.pendingDice} ${queuedDice.join(', ')}`}
+              numberOfLines={1}
+              style={[styles.pendingDice, { color: theme.ink }]}
+            >
+              {queuedDice.join(' · ')}
+            </Text>
+          )}
           {isActive && remainingSeconds !== null && (
             <Text style={[
               styles.timer,
@@ -164,6 +178,8 @@ export function PlayerSeat({
           )}
         </View>
       </View>
+
+      {onPassTurn && <TactileButton label={t.passTurn} onPress={onPassTurn} variant="walnut" />}
 
       <PrisonCamp
         campOwner={player}
@@ -215,6 +231,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
   },
   compactName: { fontSize: 11, lineHeight: 13 },
+  pendingDice: { fontSize: 11, fontWeight: '700' },
   timer: {
     borderRadius: 4, paddingHorizontal: 4,
     fontSize: 10, fontWeight: '900', fontVariant: ['tabular-nums'],

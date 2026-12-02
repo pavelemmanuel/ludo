@@ -50,11 +50,11 @@ Le premier joueur à amener **ses quatre pions au centre** remporte la partie. *
 
 **R-06 — Traversée.** Un pion peut passer au-dessus d'un pion isolé. Une barrière bloque le passage quelle que soit sa couleur.
 
-**R-07 — Déplacement impossible.** Un déplacement est illégal s'il dépasse l'arrivée exacte, franchit une barrière ou aboutit sur une barrière adverse. Si aucun coup n'est légal, le tour passe au joueur suivant, même sur un 6.
+**R-07 — Déplacement impossible.** Un déplacement est illégal s'il dépasse l'arrivée exacte, franchit une barrière ou aboutit sur une barrière adverse. Si un dé ne peut pas être joué, les actions du tour sont annulées et le tour passe au joueur suivant.
 
 ## 6. Captures et emprisonnement
 
-**R-08 — Capture.** Lorsqu'un pion termine son mouvement sur une case du parcours principal occupée par **exactement un pion adverse**, celui-ci est capturé. Le simple passage au-dessus d'un pion ne suffit pas.
+**R-08 — Capture.** Une fois tous les dés joués, un pion déplacé pendant le tour capture le pion adverse isolé qui occupe sa case finale du parcours principal. Si le même pion quitte cette case avec un dé suivant, l'adversaire y reste.
 
 **R-09 — Prison.** Le pion capturé :
 
@@ -68,9 +68,9 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 **R-10 — Plusieurs prisonniers.** Une prison peut contenir plusieurs pions de couleurs et propriétaires différents, sans limite de capacité. Un joueur peut avoir plusieurs de ses pions capturés dans différentes prisons adverses.
 
-**R-11 — Capture automatique, mais non obligatoire pour gagner.** Si un coup choisi se termine sur un pion adverse isolé, la capture se produit automatiquement. Le joueur **n'a aucune obligation de rechercher une capture**, ni d'avoir capturé un adversaire avant de gagner.
+**R-11 — Capture automatique, mais non obligatoire pour gagner.** Les captures qui résultent des positions finales sont automatiques. Le joueur **n'a aucune obligation de rechercher une capture**, ni d'avoir capturé un adversaire avant de gagner.
 
-**R-12 — Relance.** La capture ne donne aucune relance. Si le coup a été joué avec un 6, le joueur reçoit la relance prévue pour ce 6.
+**R-12 — Relance.** La capture ne donne aucune relance. Les relances sur un 6 ont lieu pendant la collecte des dés.
 
 ## 7. Barrières
 
@@ -100,19 +100,19 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 **R-21 — Occupation de la case de départ.** Le pion retourne dans sa base quelle que soit l'occupation de la case de départ. Les règles de capture et de barrière s'appliquent lorsque le pion sort de sa base.
 
-**R-22 — Relance.** Le 6 utilisé pour une libération donne un **lancer supplémentaire**, comme tout 6 valide.
+**R-22 — Relance.** Le joueur relance dès qu'il obtient un 6. Il choisit comment utiliser ce 6 après avoir obtenu tous les dés du tour.
 
-**R-23 — Absence de 6.** Un joueur dont tous les pions sont en base et/ou en prison ne peut rien faire avec un lancer différent de 6 ; il passe son tour, sauf bonus déjà dû selon les règles de tour.
+**R-23 — Absence de 6.** Un joueur dont tous les pions sont en base ou en prison passe son tour si son premier lancer est différent de 6.
 
 ## 9. Règles du 6 et tours supplémentaires
 
-**R-24 — Relance après 6.** Un 6 utilisé pour un coup légal donne un lancer supplémentaire, y compris pour sortir ou libérer un pion. Un 6 sans coup légal met fin au tour.
+**R-24 — Relance après 6.** Le joueur relance après chaque 6 et attend le premier résultat différent de 6 avant de sélectionner un pion. Il utilise ensuite ses dés dans l'ordre des lancers. Tous les dés doivent être joués pour valider les déplacements et leurs effets.
 
-**R-25 — Trois 6 consécutifs.** La pénalité est désactivée par défaut. Si elle est activée avant le match et que le joueur obtient **trois 6 consécutifs**, le **troisième 6 est annulé**, aucune action n'est jouée avec ce lancer et le tour passe au joueur suivant. Les actions des deux premiers 6 sont conservées.
+**R-25 — Trois 6 consécutifs.** La pénalité est désactivée par défaut. Si elle est activée avant le match et que le joueur obtient **trois 6 consécutifs**, la série entière est annulée et le tour passe au joueur suivant.
 
 **R-26 — Compteur.** Le compteur des 6 consécutifs augmente seulement quand le résultat du dé est 6. Un autre résultat ou la fin du tour remet le compteur à zéro.
 
-**R-27 — Relance à l’arrivée.** Terminer un pion ne donne aucune relance. Un 6 valide donne sa relance habituelle si la partie ou le tour du joueur n’est pas terminé par la victoire.
+**R-27 — Relance à l’arrivée.** Terminer un pion ne donne aucune relance. Lorsque ses seuls coups possibles mènent un pion au centre, le joueur peut choisir de passer et renoncer aux éventuels déplacements provisoires du tour.
 
 ## 10. Couloir final et arrivée exacte
 
@@ -134,7 +134,7 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 
 ## 11. Fin de partie
 
-**R-31 — Victoire.** Le premier joueur dont les quatre pions sont `FINISHED` gagne immédiatement, **même s'il n'a effectué aucune capture**.
+**R-31 — Victoire.** À la validation du tour, le premier joueur dont les quatre pions sont `FINISHED` gagne, **même s'il n'a effectué aucune capture**.
 
 **R-32 — Prisonniers.** Un pion détenu ne compte pas comme terminé. Son propriétaire doit d'abord obtenir un 6 pour le libérer, puis le conduire à l'arrivée.
 
@@ -156,11 +156,11 @@ Le pion capturé **ne retourne donc pas dans sa propre base**.
 | Un déplacement traverse un pion adverse isolé | Autorisé ; aucune capture |
 | Un joueur n'a plus de pion actif, mais possède des prisonniers | Il tente d'obtenir 6 pour libérer un pion |
 | Un joueur possède des prisonniers dans plusieurs camps | Un 6 permet d'en choisir un dans n'importe quel camp |
-| Un 6 provoque une capture lors d'une sortie | Une relance accordée pour le 6 |
+| La sortie sur un 6 pose un pion sur un adversaire isolé | Capture si le pion occupe encore cette case à la fin du tour |
 | Un lancer autre que 6 provoque une capture | Le pion capturé est emprisonné et le tour passe au joueur suivant |
-| Trois 6 consécutifs | Si la pénalité est activée, troisième annulé et tour terminé |
+| Trois 6 consécutifs | Si la pénalité est activée, le tour entier est annulé |
 | Dé supérieur à la distance d'arrivée d'un pion | Ce pion ne peut pas jouer ce dé |
-| Quatrième pion atteint le centre | Victoire immédiate, pas de relance |
+| Le quatrième pion atteint le centre et tous les dés ont été joués | Victoire |
 
 ## 13. Modèle de données recommandé
 
@@ -242,15 +242,15 @@ Lors de la libération, les champs de captivité sont remis à `null`, `state` d
 ## 14. Règles techniques pour l'application mobile
 
 1. Le **moteur de règles** détermine les actions légales ; l'interface n'altère jamais directement les positions ni les prisons.
-2. À chaque lancer, le moteur calcule les mouvements possibles, les sorties et les libérations possibles.
-3. Une libération est proposée visuellement lorsque le joueur obtient 6 et possède un prisonnier libérable.
+2. Après avoir collecté les dés, le moteur calcule les déplacements, les sorties et les libérations permis par le prochain dé à jouer.
+3. Une libération est proposée lorsque le prochain dé à jouer est un 6 et que le joueur possède un prisonnier libérable.
 4. Les prisons affichent clairement la **couleur du propriétaire** de chaque pion et le camp qui le détient.
 5. Toute capture met à jour de manière atomique la position du pion attaquant, l'état du prisonnier et le contenu de la prison.
 6. La validation des barrières se fait **avant** d'exécuter un déplacement sur le parcours ou une sortie de base.
 7. Les animations n'influencent pas les décisions du moteur : elles affichent seulement des actions déjà validées.
 8. En ligne, les dés, les coups, les captures et les libérations sont **validés côté serveur**.
-9. La sauvegarde doit inclure le tour, le compteur des 6, les positions, les prisons et les états des pions.
-10. Le moteur doit vérifier la victoire immédiatement après chaque arrivée au centre.
+9. La sauvegarde doit inclure le tour, le compteur des 6, les positions, les prisons, les états des pions et les dés en attente. Un tour en cours conserve aussi les positions initiales nécessaires à son annulation.
+10. Le moteur vérifie la victoire quand tous les dés du tour ont été joués.
 
 ## 15. Résumé de la variante
 

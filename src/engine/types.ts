@@ -79,6 +79,10 @@ export interface Match {
   players: Player[];
   currentPlayerIndex: number;
   diceValue: number | null;
+  pendingTurn?: {
+    dice: number[];
+    startingPawns: Pawn[];
+  };
   consecutiveSixes: number;
   turnNumber: number;
   rankings: string[];
@@ -103,6 +107,8 @@ export type LegalAction =
       fromProgress: number;
       toProgress: number;
     };
+
+export type TurnAction = LegalAction | { type: 'PASS_TURN' };
 
 export type GameEvent =
   | {
@@ -152,6 +158,9 @@ export type GameEvent =
       type: 'EXTRA_ROLL_GRANTED';
       playerId: string;
       reason: 'SIX' | 'CAPTURE' | 'FINISH';
+    }
+  | {
+      type: 'TURN_CANCELLED';
     }
   | {
       type: 'TURN_ENDED';

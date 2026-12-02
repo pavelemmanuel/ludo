@@ -87,11 +87,12 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
   });
 
   it('synchronizes lobby joins, authoritative dice rolls, pawn moves, and rejects out-of-turn intents', () => {
+    const rolls = [6, 3];
     const host = new HostServer({
       hostName: 'HostTablet',
       rulesetId: 'AFRICAN',
       roomCode: 'LUDO',
-      rng: () => 6,
+      rng: () => rolls.shift()!,
     });
 
     const peerMessages: HostToClientMessage[] = [];
@@ -128,7 +129,13 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
     const rejection = peerMessages.find((m) => m.type === 'ACTION_REJECTED');
     expect(rejection).toBeDefined();
 
-    // Host rolls a 6 and exits pawn 0
+    // The host collects both dice before exiting pawn 0.
+    host.handleClientMessage({
+      type: 'ROLL_INTENT',
+      roomCode: 'LUDO',
+      playerId: 'player_host',
+    });
+    expect(host.getMatch()).toMatchObject({ status: 'ROLL_DICE', pendingTurn: { dice: [6] } });
     host.handleClientMessage({
       type: 'ROLL_INTENT',
       roomCode: 'LUDO',
@@ -148,7 +155,19 @@ describe('LAN Host-Authoritative Protocol Synchronization (US3)', () => {
         targetProgress: 0,
       },
     });
+    expect(host.getMatch()).toMatchObject({ status: 'SELECT_PAWN', diceValue: 3 });
     expect(host.getMatch()!.players[0].pawns[0].state).toBe('TRACK');
+    host.handleClientMessage({
+      type: 'ACTION_INTENT',
+      roomCode: 'LUDO',
+      playerId: 'player_host',
+      action: { type: 'MOVE_PAWN', pawnId: 'red_1', fromProgress: 0, toProgress: 3 },
+    });
+    expect(peerMessages.at(-1)).toMatchObject({
+      type: 'MATCH_STATE',
+      match: { status: 'ROLL_DICE', currentPlayerIndex: 1 },
+      events: [{ type: 'PAWN_MOVED', toProgress: 3 }, { type: 'TURN_ENDED' }],
+    });
     host.close();
     peer.disconnect();
   });
